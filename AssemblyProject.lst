@@ -1,0 +1,1630 @@
+Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 13:37:34
+!Employee Salary Management Syste			     Page 1 - 1
+
+
+				TITLE Employee Salary Management System
+				;==================================================================== 
+				; Project: Employee Salary Management System (ESMS) 
+				; Course: Assembly Language Programming 
+				; Instructor: Dr. Mohammed Khader / Dr. Khaled Alhashash 
+				; Group Members: 
+				;   Ahmad Ali - 202420577 
+				;   Nada Eldomany - 202410814 
+				;   Mohammed Alkhalil - 202420589 
+				; Phase: 3 - Implementation 
+				; Due Date: [Date] 
+				; Description: Complete salary management system with employee 
+				;              data entry, net salary calculation, department 
+				;              statistics, and salary distribution histogram. 
+				; CLOs: S1 (I/O operations), S2 (arithmetic/string/memory), 
+				;       C1 (register usage) 
+				;==================================================================== 
+
+				INCLUDE Irvine32.inc
+			      C ; Include file for Irvine32.lib             (Irvine32.inc)
+			      C 
+			      C ;OPTION CASEMAP:NONE		; optional: make identifiers case-sensitive
+			      C 
+			      C INCLUDE SmallWin.inc		; MS-Windows prototypes, structures, and constants
+			      C .NOLIST
+			      C .LIST
+			      C 
+			      C INCLUDE VirtualKeys.inc
+			      C ; VirtualKeys.inc
+			      C .NOLIST
+			      C .LIST
+			      C 
+			      C 
+			      C .NOLIST
+			      C .LIST
+			      C 
+
+ = 00000032			MAX_EMPLOYEES = 50
+ = 0000002C			RECORD_SIZE = 44
+
+ 00000000			.data
+				    ; --- Core Data Structures ---
+ 00000000  00000898 [		    EmployeeArray BYTE 2200 DUP(0)      ; 50 records * 44 bytes = 2200 bytes
+	    00
+	   ]
+ 00000898 00000000		    employeeCount DWORD 0
+
+				    ; --- Statistical Tracking Arrays ---
+ 0000089C  00000005 [		    deptCount DWORD 5 DUP(0)
+	    00000000
+	   ]
+ 000008B0  00000005 [		    deptTotal DWORD 5 DUP(0)
+	    00000000
+	   ]
+ 000008C4  00000005 [		    deptMin   DWORD 5 DUP(20000)
+	    00004E20
+	   ]
+ 000008D8  00000005 [		    deptMax   DWORD 5 DUP(0)
+	    00000000
+	   ]
+ 000008EC  00000005 [		    bracketCount DWORD 5 DUP(0)         ; Index 0: <500, 1: 500-999, 2: 1000-1499, 3: 1500-1999, 4: >=2000
+	    00000000
+	   ]
+
+				    ; --- Menu and UI Strings ---
+ 00000900 3D 3D 3D 20 45	    str_Title     BYTE "=== EMPLOYEE SALARY MANAGEMENT SYSTEM ===", 0
+	   4D 50 4C 4F 59
+	   45 45 20 53 41
+	   4C 41 52 59 20
+	   4D 41 4E 41 47
+	   45 4D 45 4E 54
+	   20 53 59 53 54
+	   45 4D 20 3D 3D
+	   3D 00
+ 0000092A 31 2E 20 41 64	    str_Menu1     BYTE "1. Add New Employee", 0
+	   64 20 4E 65 77
+	   20 45 6D 70 6C
+	   6F 79 65 65 00
+ 0000093E 32 2E 20 44 69	    str_Menu2     BYTE "2. Display Employee Pay Slip", 0
+	   73 70 6C 61 79
+	   20 45 6D 70 6C
+	   6F 79 65 65 20
+	   50 61 79 20 53
+	   6C 69 70 00
+ 0000095B 33 2E 20 44 69	    str_Menu3     BYTE "3. Display Department Statistics", 0
+	   73 70 6C 61 79
+	   20 44 65 70 61
+	   72 74 6D 65 6E
+	   74 20 53 74 61
+	   74 69 73 74 69
+	   63 73 00
+ 0000097C 34 2E 20 44 69	    str_Menu4     BYTE "4. Display Salary Histogram", 0
+	   73 70 6C 61 79
+	   20 53 61 6C 61
+	   72 79 20 48 69
+	   73 74 6F 67 72
+	   61 6D 00
+ 00000998 35 2E 20 45 64	    str_Menu5     BYTE "5. Edit Employee Financials", 0
+	   69 74 20 45 6D
+	   70 6C 6F 79 65
+	   65 20 46 69 6E
+	   61 6E 63 69 61
+	   6C 73 00
+ 000009B4 36 2E 20 44 65	    str_Menu6     BYTE "6. Delete Employee", 0
+	   6C 65 74 65 20
+	   45 6D 70 6C 6F
+	   79 65 65 00
+ 000009C7 37 2E 20 45 78	    str_Menu7     BYTE "7. Exit", 0
+	   69 74 00
+ 000009CF 45 6E 74 65 72	    str_Choice    BYTE "Enter your choice (1-7): ", 0
+	   20 79 6F 75 72
+	   20 63 68 6F 69
+	   63 65 20 28 31
+	   2D 37 29 3A 20
+	   00
+ 000009E9 49 6E 76 61 6C	    str_Invalid   BYTE "Invalid input. Please try again: ", 0
+	   69 64 20 69 6E
+	   70 75 74 2E 20
+	   50 6C 65 61 73
+	   65 20 74 72 79
+	   20 61 67 61 69
+	   6E 3A 20 00
+ 00000A0B 53 79 73 74 65	    str_MsgFull   BYTE "System at maximum capacity (50). Cannot add.", 0
+	   6D 20 61 74 20
+	   6D 61 78 69 6D
+	   75 6D 20 63 61
+	   70 61 63 69 74
+	   79 20 28 35 30
+	   29 2E 20 43 61
+	   6E 6E 6F 74 20
+	   61 64 64 2E 00
+ 00000A38 45 6D 70 6C 6F	    str_MsgNotFound BYTE "Employee ID not found.", 0
+	   79 65 65 20 49
+	   44 20 6E 6F 74
+	   20 66 6F 75 6E
+	   64 2E 00
+ 00000A4F 45 6D 70 6C 6F	    str_MsgDeleted BYTE "Employee deleted successfully.", 0
+	   79 65 65 20 64
+	   65 6C 65 74 65
+	   64 20 73 75 63
+	   63 65 73 73 66
+	   75 6C 6C 79 2E
+	   00
+ 00000A6E 45 6D 70 6C 6F	    str_MsgEdited BYTE "Employee updated successfully.", 0
+	   79 65 65 20 75
+	   70 64 61 74 65
+	   64 20 73 75 63
+	   63 65 73 73 66
+	   75 6C 6C 79 2E
+	   00
+ 00000A8D 2D 2D 2D 2D 2D	    str_Divider   BYTE "-------------------------------------------", 0
+	   2D 2D 2D 2D 2D
+	   2D 2D 2D 2D 2D
+	   2D 2D 2D 2D 2D
+	   2D 2D 2D 2D 2D
+	   2D 2D 2D 2D 2D
+	   2D 2D 2D 2D 2D
+	   2D 2D 2D 2D 2D
+	   2D 2D 2D 00
+
+				    ; --- Input Prompts ---
+ 00000AB9 45 6E 74 65 72	    str_GetName   BYTE "Enter Employee Name (max 19 chars): ", 0
+	   20 45 6D 70 6C
+	   6F 79 65 65 20
+	   4E 61 6D 65 20
+	   28 6D 61 78 20
+	   31 39 20 63 68
+	   61 72 73 29 3A
+	   20 00
+ 00000ADE 45 6E 74 65 72	    str_GetID     BYTE "Enter Employee ID (6 digits): ", 0
+	   20 45 6D 70 6C
+	   6F 79 65 65 20
+	   49 44 20 28 36
+	   20 64 69 67 69
+	   74 73 29 3A 20
+	   00
+ 00000AFD 45 6E 74 65 72	    str_GetDept   BYTE "Enter Department Code (1-5): ", 0
+	   20 44 65 70 61
+	   72 74 6D 65 6E
+	   74 20 43 6F 64
+	   65 20 28 31 2D
+	   35 29 3A 20 00
+ 00000B1B 45 6E 74 65 72	    str_GetBasic  BYTE "Enter Basic Salary (500 to 20000 JOD): ", 0
+	   20 42 61 73 69
+	   63 20 53 61 6C
+	   61 72 79 20 28
+	   35 30 30 20 74
+	   6F 20 32 30 30
+	   30 30 20 4A 4F
+	   44 29 3A 20 00
+ 00000B43 45 6E 74 65 72	    str_GetAllow  BYTE "Enter Allowances (0 to 5000 JOD): ", 0
+	   20 41 6C 6C 6F
+	   77 61 6E 63 65
+	   73 20 28 30 20
+	   74 6F 20 35 30
+	   30 30 20 4A 4F
+	   44 29 3A 20 00
+ 00000B66 45 6E 74 65 72	    str_GetDed    BYTE "Enter Deductions (0 to 3000 JOD): ", 0
+	   20 44 65 64 75
+	   63 74 69 6F 6E
+	   73 20 28 30 20
+	   74 6F 20 33 30
+	   30 30 20 4A 4F
+	   44 29 3A 20 00
+ 00000B89 45 6E 74 65 72	    str_AskID     BYTE "Enter Employee ID to search: ", 0
+	   20 45 6D 70 6C
+	   6F 79 65 65 20
+	   49 44 20 74 6F
+	   20 73 65 61 72
+	   63 68 3A 20 00
+
+				    ; --- Pay Slip Strings ---
+ 00000BA7 2D 2D 2D 20 45	    str_SlipTitle BYTE "--- EMPLOYEE PAY SLIP ---", 0
+	   4D 50 4C 4F 59
+	   45 45 20 50 41
+	   59 20 53 4C 49
+	   50 20 2D 2D 2D
+	   00
+ 00000BC1 4E 61 6D 65 20	    str_SName     BYTE "Name       : ", 0
+	   20 20 20 20 20
+	   20 3A 20 00
+ 00000BCF 49 44 20 20 20	    str_SID       BYTE "ID         : ", 0
+	   20 20 20 20 20
+	   20 3A 20 00
+ 00000BDD 44 65 70 74 20	    str_SDept     BYTE "Dept Code  : ", 0
+	   43 6F 64 65 20
+	   20 3A 20 00
+ 00000BEB 42 61 73 69 63	    str_SBasic    BYTE "Basic      : ", 0
+	   20 20 20 20 20
+	   20 3A 20 00
+ 00000BF9 41 6C 6C 6F 77	    str_SAllow    BYTE "Allowances : ", 0
+	   61 6E 63 65 73
+	   20 3A 20 00
+ 00000C07 44 65 64 75 63	    str_SDed      BYTE "Deductions : ", 0
+	   74 69 6F 6E 73
+	   20 3A 20 00
+ 00000C15 4E 65 74 20 53	    str_SNet      BYTE "Net Salary : ", 0
+	   61 6C 61 72 79
+	   20 3A 20 00
+
+				    ; --- Department Strings ---
+ 00000C23 2D 2D 2D 20 44	    str_DeptHead  BYTE "--- DEPARTMENT STATISTICS ---", 0
+	   45 50 41 52 54
+	   4D 45 4E 54 20
+	   53 54 41 54 49
+	   53 54 49 43 53
+	   20 2D 2D 2D 00
+ 00000C41 44 65 70 61 72	    str_DNum      BYTE "Department ", 0
+	   74 6D 65 6E 74
+	   20 00
+ 00000C4D 20 20 43 6F 75	    str_DCount    BYTE "  Count: ", 0
+	   6E 74 3A 20 00
+ 00000C57 20 20 41 76 65	    str_DAvg      BYTE "  Average Net: ", 0
+	   72 61 67 65 20
+	   4E 65 74 3A 20
+	   00
+ 00000C67 20 20 4D 69 6E	    str_DMin      BYTE "  Min Net: ", 0
+	   20 4E 65 74 3A
+	   20 00
+ 00000C73 20 20 4D 61 78	    str_DMax      BYTE "  Max Net: ", 0
+	   20 4E 65 74 3A
+	   20 00
+
+				    ; --- Histogram Strings ---
+ 00000C7F 2D 2D 2D 20 53	    str_HistHead  BYTE "--- SALARY DISTRIBUTION HISTOGRAM ---", 0
+	   41 4C 41 52 59
+	   20 44 49 53 54
+	   52 49 42 55 54
+	   49 4F 4E 20 48
+	   49 53 54 4F 47
+	   52 41 4D 20 2D
+	   2D 2D 00
+ 00000CA5 20 3C 20 35 30	    str_H1        BYTE " < 500       : ", 0
+	   30 20 20 20 20
+	   20 20 20 3A 20
+	   00
+ 00000CB5 20 35 30 30 20	    str_H2        BYTE " 500 - 999   : ", 0
+	   2D 20 39 39 39
+	   20 20 20 3A 20
+	   00
+ 00000CC5 20 31 30 30 30	    str_H3        BYTE " 1000 - 1499 : ", 0
+	   20 2D 20 31 34
+	   39 39 20 3A 20
+	   00
+ 00000CD5 20 31 35 30 30	    str_H4        BYTE " 1500 - 1999 : ", 0
+	   20 2D 20 31 39
+	   39 39 20 3A 20
+	   00
+ 00000CE5 20 3E 3D 20 32	    str_H5        BYTE " >= 2000     : ", 0
+	   30 30 30 20 20
+	   20 20 20 3A 20
+	   00
+
+ 00000000			.code
+				; =================================================================
+				; MAIN PROCEDURE
+				; Drives the menu loop and routes execution via CMP/JE.
+				; =================================================================
+ 00000000			main PROC
+ 00000000  E8 00000106		    call InitializeSystem
+
+ 00000005			MenuLoop:
+ 00000005  E8 00000000 E	    call Crlf
+ 0000000A  BA 00000900 R	    mov edx, offset str_Title
+ 0000000F  E8 00000000 E	    call WriteString
+ 00000014  E8 00000000 E	    call Crlf
+ 00000019  BA 0000092A R	    mov edx, offset str_Menu1
+ 0000001E  E8 00000000 E	    call WriteString
+ 00000023  E8 00000000 E	    call Crlf
+ 00000028  BA 0000093E R	    mov edx, offset str_Menu2
+ 0000002D  E8 00000000 E	    call WriteString
+ 00000032  E8 00000000 E	    call Crlf
+ 00000037  BA 0000095B R	    mov edx, offset str_Menu3
+ 0000003C  E8 00000000 E	    call WriteString
+ 00000041  E8 00000000 E	    call Crlf
+ 00000046  BA 0000097C R	    mov edx, offset str_Menu4
+ 0000004B  E8 00000000 E	    call WriteString
+ 00000050  E8 00000000 E	    call Crlf
+ 00000055  BA 00000998 R	    mov edx, offset str_Menu5
+ 0000005A  E8 00000000 E	    call WriteString
+ 0000005F  E8 00000000 E	    call Crlf
+ 00000064  BA 000009B4 R	    mov edx, offset str_Menu6
+ 00000069  E8 00000000 E	    call WriteString
+ 0000006E  E8 00000000 E	    call Crlf
+ 00000073  BA 000009C7 R	    mov edx, offset str_Menu7
+ 00000078  E8 00000000 E	    call WriteString
+ 0000007D  E8 00000000 E	    call Crlf
+ 00000082  BA 000009CF R	    mov edx, offset str_Choice
+ 00000087  E8 00000000 E	    call WriteString
+
+ 0000008C  E8 00000000 E	    call ReadInt
+ 00000091  83 F8 01		    cmp eax, 1
+ 00000094  74 32		    je RouteAdd
+ 00000096  83 F8 02		    cmp eax, 2
+ 00000099  74 37		    je RouteDisplay
+ 0000009B  83 F8 03		    cmp eax, 3
+ 0000009E  74 3C		    je RouteStats
+ 000000A0  83 F8 04		    cmp eax, 4
+ 000000A3  74 41		    je RouteHist
+ 000000A5  83 F8 05		    cmp eax, 5
+ 000000A8  74 46		    je RouteEdit
+ 000000AA  83 F8 06		    cmp eax, 6
+ 000000AD  74 4B		    je RouteDelete
+ 000000AF  83 F8 07		    cmp eax, 7
+ 000000B2  74 50		    je RouteExit
+				    
+				    ; Invalid choice
+ 000000B4  BA 000009E9 R	    mov edx, offset str_Invalid
+ 000000B9  E8 00000000 E	    call WriteString
+ 000000BE  E8 00000000 E	    call Crlf
+ 000000C3  E9 FFFFFF3D		    jmp MenuLoop
+
+ 000000C8			RouteAdd:
+ 000000C8  E8 0000008E		    call AddEmployee
+ 000000CD  E9 FFFFFF33		    jmp MenuLoop
+
+ 000000D2			RouteDisplay:
+ 000000D2  E8 000001E2		    call DisplayPaySlip
+ 000000D7  E9 FFFFFF29		    jmp MenuLoop
+
+ 000000DC			RouteStats:
+ 000000DC  E8 00000385		    call DisplayDepartmentStats
+ 000000E1  E9 FFFFFF1F		    jmp MenuLoop
+
+ 000000E6			RouteHist:
+ 000000E6  E8 00000445		    call DisplayHistogram
+ 000000EB  E9 FFFFFF15		    jmp MenuLoop
+
+ 000000F0			RouteEdit:
+ 000000F0  E8 000004BE		    call EditEmployee
+ 000000F5  E9 FFFFFF0B		    jmp MenuLoop
+
+ 000000FA			RouteDelete:
+ 000000FA  E8 00000564		    call DeleteEmployee
+ 000000FF  E9 FFFFFF01		    jmp MenuLoop
+
+ 00000104			RouteExit:
+				    exit
+ 00000104  6A 00	   *	    push   +000000000h
+ 00000106  E8 00000000 E   *	    call   ExitProcess
+ 0000010B			main ENDP
+
+				; =================================================================
+				; INITIALIZE SYSTEM
+				; Clears all trackers and resets arrays to initial state.
+				; =================================================================
+ 0000010B			InitializeSystem PROC
+ 0000010B  51			    push ecx
+ 0000010C  56			    push esi
+				    
+ 0000010D  C7 05 00000898 R	    mov employeeCount, 0
+	   00000000
+ 00000117  B9 00000005		    mov ecx, 5
+ 0000011C  BE 00000000		    mov esi, 0
+ 00000121			InitLoop:
+ 00000121  C7 86 0000089C R	    mov deptCount[esi], 0
+	   00000000
+ 0000012B  C7 86 000008B0 R	    mov deptTotal[esi], 0
+	   00000000
+ 00000135  C7 86 000008C4 R	    mov deptMin[esi], 20000
+	   00004E20
+ 0000013F  C7 86 000008D8 R	    mov deptMax[esi], 0
+	   00000000
+ 00000149  C7 86 000008EC R	    mov bracketCount[esi], 0
+	   00000000
+ 00000153  83 C6 04		    add esi, 4
+ 00000156  E2 C9		    loop InitLoop
+
+ 00000158  5E			    pop esi
+ 00000159  59			    pop ecx
+ 0000015A  C3			    ret
+ 0000015B			InitializeSystem ENDP
+
+				; =================================================================
+				; ADD EMPLOYEE
+				; Validates space, gathers inputs, calculates net, stores in memory.
+				; =================================================================
+ 0000015B			AddEmployee PROC
+ 0000015B  50			    push eax
+ 0000015C  53			    push ebx
+ 0000015D  51			    push ecx
+ 0000015E  52			    push edx
+ 0000015F  56			    push esi
+
+				    ; Check capacity
+ 00000160  A1 00000898 R	    mov eax, employeeCount
+ 00000165  83 F8 32		    cmp eax, MAX_EMPLOYEES
+ 00000168  7C 14		    jl HasSpace
+ 0000016A  BA 00000A0B R	    mov edx, offset str_MsgFull
+ 0000016F  E8 00000000 E	    call WriteString
+ 00000174  E8 00000000 E	    call Crlf
+ 00000179  E9 000000E2		    jmp EndAdd
+
+ 0000017E			HasSpace:
+				    ; Calculate offset: ESI = offset EmployeeArray + (employeeCount * 44)
+ 0000017E  A1 00000898 R	    mov eax, employeeCount
+ 00000183  6B C0 2C		    imul eax, eax, RECORD_SIZE
+ 00000186  BE 00000000 R	    mov esi, offset EmployeeArray
+ 0000018B  03 F0		    add esi, eax
+
+				    ; 1. Get Name -> [ESI+0]
+ 0000018D  BA 00000AB9 R	    mov edx, offset str_GetName
+ 00000192  E8 00000000 E	    call WriteString
+ 00000197  8B D6		    mov edx, esi
+ 00000199  B9 00000014		    mov ecx, 20
+ 0000019E  E8 00000000 E	    call ReadString
+
+				    ; 2. Get ID -> [ESI+20]
+ 000001A3  BA 00000ADE R	    mov edx, offset str_GetID
+ 000001A8  E8 00000000 E	    call WriteString
+ 000001AD  E8 00000000 E	    call ReadInt
+ 000001B2  89 46 14		    mov dword ptr [esi+20], eax
+
+				    ; 3. Get Dept Code -> [ESI+24]
+ 000001B5			DeptLoop:
+ 000001B5  BA 00000AFD R	    mov edx, offset str_GetDept
+ 000001BA  E8 00000000 E	    call WriteString
+ 000001BF  E8 00000000 E	    call ReadInt
+ 000001C4  83 F8 01		    cmp eax, 1
+ 000001C7  7C 0A		    jl InvalidDept
+ 000001C9  83 F8 05		    cmp eax, 5
+ 000001CC  7F 05		    jg InvalidDept
+ 000001CE  88 46 18		    mov byte ptr [esi+24], al
+ 000001D1  EB 11		    jmp ValidDept
+ 000001D3			InvalidDept:
+ 000001D3  BA 000009E9 R	    mov edx, offset str_Invalid
+ 000001D8  E8 00000000 E	    call WriteString
+ 000001DD  E8 00000000 E	    call Crlf
+ 000001E2  EB D1		    jmp DeptLoop
+ 000001E4			ValidDept:
+
+				    ; 4. Get Basic Salary -> [ESI+28]
+ 000001E4  BA 00000B1B R	    mov edx, offset str_GetBasic
+ 000001E9  E8 00000000 E	    call WriteString
+ 000001EE  B8 000001F4		    mov eax, 500       ; Min limit
+ 000001F3  BB 00004E20		    mov ebx, 20000     ; Max limit
+ 000001F8  E8 00000069		    call ValidateSalary
+ 000001FD  89 46 1C		    mov dword ptr [esi+28], eax
+
+				    ; 5. Get Allowances -> [ESI+32]
+ 00000200  BA 00000B43 R	    mov edx, offset str_GetAllow
+ 00000205  E8 00000000 E	    call WriteString
+ 0000020A  B8 00000000		    mov eax, 0
+ 0000020F  BB 00001388		    mov ebx, 5000
+ 00000214  E8 0000004D		    call ValidateSalary
+ 00000219  89 46 20		    mov dword ptr [esi+32], eax
+
+				    ; 6. Get Deductions -> [ESI+36]
+ 0000021C  BA 00000B66 R	    mov edx, offset str_GetDed
+ 00000221  E8 00000000 E	    call WriteString
+ 00000226  B8 00000000		    mov eax, 0
+ 0000022B  BB 00000BB8		    mov ebx, 3000
+ 00000230  E8 00000031		    call ValidateSalary
+ 00000235  89 46 24		    mov dword ptr [esi+36], eax
+
+				    ; 7. Calculate Net Salary -> [ESI+40]
+ 00000238  8B 46 1C		    mov eax, dword ptr [esi+28] ; Basic
+ 0000023B  8B 5E 20		    mov ebx, dword ptr [esi+32] ; Allowances
+ 0000023E  8B 56 24		    mov edx, dword ptr [esi+36] ; Deductions
+ 00000241  E8 00000046		    call CalcNetSalary          ; Returns Net in EAX
+ 00000246  89 46 28		    mov dword ptr [esi+40], eax
+
+				    ; 8. Update Statistics
+ 00000249  0F B6 46 18		    movzx eax, byte ptr [esi+24]  ; Dept in EAX
+ 0000024D  8B 5E 28		    mov ebx, dword ptr [esi+40]   ; Net in EBX
+ 00000250  E8 00000161		    call UpdateStatistics
+
+				    ; 9. Increment Count
+ 00000255  FF 05 00000898 R	    inc employeeCount
+ 0000025B  E8 00000000 E	    call Crlf
+
+ 00000260			EndAdd:
+ 00000260  5E			    pop esi
+ 00000261  5A			    pop edx
+ 00000262  59			    pop ecx
+ 00000263  5B			    pop ebx
+ 00000264  58			    pop eax
+ 00000265  C3			    ret
+ 00000266			AddEmployee ENDP
+
+				; =================================================================
+				; VALIDATE SALARY
+				; Input: EAX = Min limit, EBX = Max limit. 
+				; Traps user until valid input is read. Returns valid int in EAX.
+				; =================================================================
+ 00000266			ValidateSalary PROC
+ 00000266  56			    push esi
+ 00000267  51			    push ecx
+ 00000268  52			    push edx
+
+ 00000269  8B F0		    mov esi, eax       ; Store Min in ESI
+ 0000026B  8B CB		    mov ecx, ebx       ; Store Max in ECX
+
+ 0000026D			InputValLoop:
+ 0000026D  E8 00000000 E	    call ReadInt
+ 00000272  3B C6		    cmp eax, esi
+ 00000274  7C 06		    jl ValError
+ 00000276  3B C1		    cmp eax, ecx
+ 00000278  7F 02		    jg ValError
+ 0000027A  EB 0C		    jmp ValDone
+
+ 0000027C			ValError:
+ 0000027C  BA 000009E9 R	    mov edx, offset str_Invalid
+ 00000281  E8 00000000 E	    call WriteString
+ 00000286  EB E5		    jmp InputValLoop
+
+ 00000288			ValDone:
+ 00000288  5A			    pop edx
+ 00000289  59			    pop ecx
+ 0000028A  5E			    pop esi
+ 0000028B  C3			    ret
+ 0000028C			ValidateSalary ENDP
+
+				; =================================================================
+				; CALCULATE NET SALARY
+				; Input: EAX = Basic, EBX = Allowances, EDX = Deductions.
+				; Output: EAX = NetSalary
+				; =================================================================
+ 0000028C			CalcNetSalary PROC
+ 0000028C  03 C3		    add eax, ebx
+ 0000028E  2B C2		    sub eax, edx
+ 00000290  C3			    ret
+ 00000291			CalcNetSalary ENDP
+
+				; =================================================================
+				; FIND EMPLOYEE BY ID
+				; Input: EAX = Target ID
+				; Output: EAX = ESI absolute memory address (if found) or -1 (not found)
+				; =================================================================
+ 00000291			FindEmployeeByID PROC
+ 00000291  51			    push ecx
+ 00000292  56			    push esi
+
+ 00000293  8B 0D 00000898 R	    mov ecx, employeeCount
+ 00000299  83 F9 00		    cmp ecx, 0
+ 0000029C  74 0F		    je NotFound
+
+ 0000029E  BE 00000000 R	    mov esi, offset EmployeeArray
+ 000002A3			FindLoop:
+ 000002A3  3B 46 14		    cmp eax, dword ptr [esi+20]
+ 000002A6  74 0C		    je Found
+ 000002A8  83 C6 2C		    add esi, RECORD_SIZE
+ 000002AB  E2 F6		    loop FindLoop
+
+ 000002AD			NotFound:
+ 000002AD  B8 FFFFFFFF		    mov eax, -1
+ 000002B2  EB 02		    jmp EndFind
+
+ 000002B4			Found:
+ 000002B4  8B C6		    mov eax, esi
+
+ 000002B6			EndFind:
+ 000002B6  5E			    pop esi
+ 000002B7  59			    pop ecx
+ 000002B8  C3			    ret
+ 000002B9			FindEmployeeByID ENDP
+
+				; =================================================================
+				; DISPLAY PAY SLIP
+				; Prompts for ID, locates record, prints all fields formatted.
+				; =================================================================
+ 000002B9			DisplayPaySlip PROC
+ 000002B9  50			    push eax
+ 000002BA  53			    push ebx
+ 000002BB  52			    push edx
+ 000002BC  56			    push esi
+
+ 000002BD  BA 00000B89 R	    mov edx, offset str_AskID
+ 000002C2  E8 00000000 E	    call WriteString
+ 000002C7  E8 00000000 E	    call ReadInt
+				    
+ 000002CC  E8 FFFFFFC0		    call FindEmployeeByID
+ 000002D1  83 F8 FF		    cmp eax, -1
+ 000002D4  0F 84 000000C8	    je PrintNotFound
+
+ 000002DA  8B F0		    mov esi, eax        ; ESI now points to the target record
+
+ 000002DC  E8 00000000 E	    call Crlf
+ 000002E1  BA 00000BA7 R	    mov edx, offset str_SlipTitle
+ 000002E6  E8 00000000 E	    call WriteString
+ 000002EB  E8 00000000 E	    call Crlf
+ 000002F0  BA 00000A8D R	    mov edx, offset str_Divider
+ 000002F5  E8 00000000 E	    call WriteString
+ 000002FA  E8 00000000 E	    call Crlf
+
+				    ; Name
+ 000002FF  BA 00000BC1 R	    mov edx, offset str_SName
+ 00000304  E8 00000000 E	    call WriteString
+ 00000309  8B D6		    mov edx, esi
+ 0000030B  E8 00000000 E	    call WriteString
+ 00000310  E8 00000000 E	    call Crlf
+
+				    ; ID
+ 00000315  BA 00000BCF R	    mov edx, offset str_SID
+ 0000031A  E8 00000000 E	    call WriteString
+ 0000031F  8B 46 14		    mov eax, dword ptr [esi+20]
+ 00000322  E8 00000000 E	    call WriteDec
+ 00000327  E8 00000000 E	    call Crlf
+
+				    ; Dept Code
+ 0000032C  BA 00000BDD R	    mov edx, offset str_SDept
+ 00000331  E8 00000000 E	    call WriteString
+ 00000336  0F B6 46 18		    movzx eax, byte ptr [esi+24]
+ 0000033A  E8 00000000 E	    call WriteDec
+ 0000033F  E8 00000000 E	    call Crlf
+
+				    ; Basic
+ 00000344  BA 00000BEB R	    mov edx, offset str_SBasic
+ 00000349  E8 00000000 E	    call WriteString
+ 0000034E  8B 46 1C		    mov eax, dword ptr [esi+28]
+ 00000351  E8 00000000 E	    call WriteDec
+ 00000356  E8 00000000 E	    call Crlf
+
+				    ; Allowances
+ 0000035B  BA 00000BF9 R	    mov edx, offset str_SAllow
+ 00000360  E8 00000000 E	    call WriteString
+ 00000365  8B 46 20		    mov eax, dword ptr [esi+32]
+ 00000368  E8 00000000 E	    call WriteDec
+ 0000036D  E8 00000000 E	    call Crlf
+
+				    ; Deductions
+ 00000372  BA 00000C07 R	    mov edx, offset str_SDed
+ 00000377  E8 00000000 E	    call WriteString
+ 0000037C  8B 46 24		    mov eax, dword ptr [esi+36]
+ 0000037F  E8 00000000 E	    call WriteDec
+ 00000384  E8 00000000 E	    call Crlf
+
+				    ; Net
+ 00000389  BA 00000C15 R	    mov edx, offset str_SNet
+ 0000038E  E8 00000000 E	    call WriteString
+ 00000393  8B 46 28		    mov eax, dword ptr [esi+40]
+ 00000396  E8 00000000 E	    call WriteDec
+ 0000039B  E8 00000000 E	    call Crlf
+ 000003A0  EB 0F		    jmp EndDisplay
+
+ 000003A2			PrintNotFound:
+ 000003A2  BA 00000A38 R	    mov edx, offset str_MsgNotFound
+ 000003A7  E8 00000000 E	    call WriteString
+ 000003AC  E8 00000000 E	    call Crlf
+
+ 000003B1			EndDisplay:
+ 000003B1  5E			    pop esi
+ 000003B2  5A			    pop edx
+ 000003B3  5B			    pop ebx
+ 000003B4  58			    pop eax
+ 000003B5  C3			    ret
+ 000003B6			DisplayPaySlip ENDP
+
+				; =================================================================
+				; UPDATE STATISTICS
+				; Input: EAX = Dept Code (1-5), EBX = NetSalary
+				; Updates count, total, min, max, and bracket distribution.
+				; =================================================================
+ 000003B6			UpdateStatistics PROC
+ 000003B6  50			    push eax
+ 000003B7  51			    push ecx
+ 000003B8  52			    push edx
+
+				    ; Map Dept 1-5 to array index 0-4 and calc byte offset (index * 4)
+ 000003B9  48			    dec eax
+ 000003BA  C1 E0 02		    shl eax, 2          ; Multiply by 4
+
+				    ; Update count & total
+ 000003BD  FF 80 0000089C R	    inc deptCount[eax]
+ 000003C3  01 98 000008B0 R	    add deptTotal[eax], ebx
+
+				    ; Min Check
+ 000003C9  3B 98 000008C4 R	    cmp ebx, deptMin[eax]
+ 000003CF  7D 06		    jge CheckMax
+ 000003D1  89 98 000008C4 R	    mov deptMin[eax], ebx
+
+ 000003D7			CheckMax:
+ 000003D7  3B 98 000008D8 R	    cmp ebx, deptMax[eax]
+ 000003DD  7E 06		    jle CheckBracket
+ 000003DF  89 98 000008D8 R	    mov deptMax[eax], ebx
+
+ 000003E5			CheckBracket:
+				    ; Classify NetSalary in EBX
+ 000003E5  81 FB 000001F4	    cmp ebx, 500
+ 000003EB  7C 1A		    jl Bracket0
+ 000003ED  81 FB 000003E8	    cmp ebx, 1000
+ 000003F3  7C 1A		    jl Bracket1
+ 000003F5  81 FB 000005DC	    cmp ebx, 1500
+ 000003FB  7C 1A		    jl Bracket2
+ 000003FD  81 FB 000007D0	    cmp ebx, 2000
+ 00000403  7C 1A		    jl Bracket3
+ 00000405  EB 20		    jmp Bracket4
+
+ 00000407			Bracket0:
+ 00000407  FF 05 000008EC R	    inc bracketCount[0]
+ 0000040D  EB 1E		    jmp EndUpdate
+ 0000040F			Bracket1:
+ 0000040F  FF 05 000008F0 R	    inc bracketCount[4]
+ 00000415  EB 16		    jmp EndUpdate
+ 00000417			Bracket2:
+ 00000417  FF 05 000008F4 R	    inc bracketCount[8]
+ 0000041D  EB 0E		    jmp EndUpdate
+ 0000041F			Bracket3:
+ 0000041F  FF 05 000008F8 R	    inc bracketCount[12]
+ 00000425  EB 06		    jmp EndUpdate
+ 00000427			Bracket4:
+ 00000427  FF 05 000008FC R	    inc bracketCount[16]
+
+ 0000042D			EndUpdate:
+ 0000042D  5A			    pop edx
+ 0000042E  59			    pop ecx
+ 0000042F  58			    pop eax
+ 00000430  C3			    ret
+ 00000431			UpdateStatistics ENDP
+
+				; =================================================================
+				; REBUILD ALL STATISTICS (Helper for Edit/Delete)
+				; Zeros out all global stats, then re-iterates through the entire 
+				; active employee array to reconstruct accurate data.
+				; =================================================================
+ 00000431			RebuildStatistics PROC
+ 00000431  50			    push eax
+ 00000432  53			    push ebx
+ 00000433  51			    push ecx
+ 00000434  56			    push esi
+
+ 00000435  E8 FFFFFCD1		    call InitializeSystem
+				    
+ 0000043A  8B 0D 00000898 R	    mov ecx, employeeCount
+ 00000440  83 F9 00		    cmp ecx, 0
+ 00000443  74 1C		    je EndRebuild
+
+				    ; Restore employee count as InitializeSystem zeroes it
+ 00000445  89 0D 00000898 R	    mov employeeCount, ecx 
+ 0000044B  BE 00000000 R	    mov esi, offset EmployeeArray
+
+ 00000450			RebuildLoop:
+ 00000450  0F B6 46 18		    movzx eax, byte ptr [esi+24]    ; EAX = Dept
+ 00000454  8B 5E 28		    mov ebx, dword ptr [esi+40]     ; EBX = Net
+ 00000457  E8 FFFFFF5A		    call UpdateStatistics
+ 0000045C  83 C6 2C		    add esi, RECORD_SIZE
+ 0000045F  E2 EF		    loop RebuildLoop
+
+ 00000461			EndRebuild:
+ 00000461  5E			    pop esi
+ 00000462  59			    pop ecx
+ 00000463  5B			    pop ebx
+ 00000464  58			    pop eax
+ 00000465  C3			    ret
+ 00000466			RebuildStatistics ENDP
+
+				; =================================================================
+				; DISPLAY DEPARTMENT STATISTICS
+				; Iterates departments 1-5. Calculates/prints Count, Avg, Min, Max.
+				; =================================================================
+ 00000466			DisplayDepartmentStats PROC
+ 00000466  50			    push eax
+ 00000467  53			    push ebx
+ 00000468  51			    push ecx
+ 00000469  52			    push edx
+ 0000046A  56			    push esi
+
+ 0000046B  E8 00000000 E	    call Crlf
+ 00000470  BA 00000C23 R	    mov edx, offset str_DeptHead
+ 00000475  E8 00000000 E	    call WriteString
+ 0000047A  E8 00000000 E	    call Crlf
+
+ 0000047F  B9 00000005		    mov ecx, 5
+ 00000484  BE 00000000		    mov esi, 0          ; Array offset counter (0, 4, 8, 12, 16)
+ 00000489  BB 00000001		    mov ebx, 1          ; Department Label counter
+
+ 0000048E			StatsLoop:
+				    ; Dept Header
+ 0000048E  BA 00000C41 R	    mov edx, offset str_DNum
+ 00000493  E8 00000000 E	    call WriteString
+ 00000498  8B C3		    mov eax, ebx
+ 0000049A  E8 00000000 E	    call WriteDec
+
+				    ; Check if count is 0
+ 0000049F  8B 86 0000089C R	    mov eax, deptCount[esi]
+ 000004A5  83 F8 00		    cmp eax, 0
+ 000004A8  74 5C		    je PrintEmpty
+
+				    ; Count
+ 000004AA  BA 00000C4D R	    mov edx, offset str_DCount
+ 000004AF  E8 00000000 E	    call WriteString
+ 000004B4  E8 00000000 E	    call WriteDec
+
+				    ; Avg = Total / Count
+ 000004B9  BA 00000C57 R	    mov edx, offset str_DAvg
+ 000004BE  E8 00000000 E	    call WriteString
+ 000004C3  8B 86 000008B0 R	    mov eax, deptTotal[esi]
+ 000004C9  99			    cdq                     ; Extend EAX into EDX:EAX for division
+ 000004CA  F7 B6 0000089C R	    div deptCount[esi]      ; EAX = quotient
+ 000004D0  E8 00000000 E	    call WriteDec
+
+				    ; Min
+ 000004D5  BA 00000C67 R	    mov edx, offset str_DMin
+ 000004DA  E8 00000000 E	    call WriteString
+ 000004DF  8B 86 000008C4 R	    mov eax, deptMin[esi]
+ 000004E5  E8 00000000 E	    call WriteDec
+
+				    ; Max
+ 000004EA  BA 00000C73 R	    mov edx, offset str_DMax
+ 000004EF  E8 00000000 E	    call WriteString
+ 000004F4  8B 86 000008D8 R	    mov eax, deptMax[esi]
+ 000004FA  E8 00000000 E	    call WriteDec
+ 000004FF  E8 00000000 E	    call Crlf
+ 00000504  EB 19		    jmp NextDept
+
+ 00000506			PrintEmpty:
+ 00000506  BA 00000C4D R	    mov edx, offset str_DCount
+ 0000050B  E8 00000000 E	    call WriteString
+ 00000510  B8 00000000		    mov eax, 0
+ 00000515  E8 00000000 E	    call WriteDec
+ 0000051A  E8 00000000 E	    call Crlf
+
+ 0000051F			NextDept:
+ 0000051F  43			    inc ebx
+ 00000520  83 C6 04		    add esi, 4
+ 00000523  49			    dec ecx
+ 00000524  0F 85 FFFFFF64	jnz StatsLoop
+
+ 0000052A  5E			    pop esi
+ 0000052B  5A			    pop edx
+ 0000052C  59			    pop ecx
+ 0000052D  5B			    pop ebx
+ 0000052E  58			    pop eax
+ 0000052F  C3			    ret
+ 00000530			DisplayDepartmentStats ENDP
+
+				; =================================================================
+				; DISPLAY HISTOGRAM
+				; Prints a bar chart of the 5 salary brackets.
+				; =================================================================
+ 00000530			DisplayHistogram PROC
+ 00000530  50			    push eax
+ 00000531  51			    push ecx
+ 00000532  52			    push edx
+ 00000533  56			    push esi
+
+ 00000534  E8 00000000 E	    call Crlf
+ 00000539  BA 00000C7F R	    mov edx, offset str_HistHead
+ 0000053E  E8 00000000 E	    call WriteString
+ 00000543  E8 00000000 E	    call Crlf
+
+				    ; Loop over 5 brackets
+ 00000548  BE 00000000		    mov esi, 0
+ 0000054D  B9 00000005		    mov ecx, 5
+				    
+ 00000552			HistLoop:
+ 00000552  51			    push ecx            ; Save outer loop counter
+
+				    ; Print appropriate label based on index ESI
+ 00000553  83 FE 00    cmp esi, 0
+ 00000556  74 11		    je P1
+ 00000558  83 FE 04		    cmp esi, 4
+ 0000055B  74 13		    je P2
+ 0000055D  83 FE 08		    cmp esi, 8
+ 00000560  74 15		    je P3
+ 00000562  83 FE 0C		    cmp esi, 12
+ 00000565  74 17		    je P4
+ 00000567  EB 1C		    jmp P5
+ 00000569  BA 00000CA5 R	P1: mov edx, offset str_H1
+ 0000056E  EB 1A		    jmp PrintL
+ 00000570  BA 00000CB5 R	P2: mov edx, offset str_H2
+ 00000575  EB 13		    jmp PrintL
+ 00000577  BA 00000CC5 R	P3: mov edx, offset str_H3
+ 0000057C  EB 0C		    jmp PrintL
+ 0000057E  BA 00000CD5 R	P4: mov edx, offset str_H4
+ 00000583  EB 05		    jmp PrintL
+ 00000585  BA 00000CE5 R	P5: mov edx, offset str_H5
+ 0000058A			PrintL:
+ 0000058A  E8 00000000 E	    call WriteString
+
+				    ; Inner loop for stars
+ 0000058F  8B 8E 000008EC R	    mov ecx, bracketCount[esi]
+ 00000595  83 F9 00		    cmp ecx, 0
+ 00000598  74 09		    je NextBar
+
+ 0000059A			StarLoop:
+ 0000059A  B0 2A		    mov al, '*'
+ 0000059C  E8 00000000 E	    call WriteChar
+ 000005A1  E2 F7		    loop StarLoop
+
+ 000005A3			NextBar:
+ 000005A3  E8 00000000 E	    call Crlf
+ 000005A8  83 C6 04		    add esi, 4
+ 000005AB  59			    pop ecx             ; Restore outer loop counter
+ 000005AC  E2 A4		    loop HistLoop
+
+ 000005AE  5E			    pop esi
+ 000005AF  5A			    pop edx
+ 000005B0  59			    pop ecx
+ 000005B1  58			    pop eax
+ 000005B2  C3			    ret
+ 000005B3			DisplayHistogram ENDP
+
+				; =================================================================
+				; EDIT EMPLOYEE (BONUS)
+				; Locates by ID, prompts for new financials, recalculates net,
+				; overwrites memory, and rebuilds tracking stats.
+				; =================================================================
+ 000005B3			EditEmployee PROC
+ 000005B3  50			    push eax
+ 000005B4  53			    push ebx
+ 000005B5  51			    push ecx
+ 000005B6  52			    push edx
+ 000005B7  56			    push esi
+
+ 000005B8  BA 00000B89 R	    mov edx, offset str_AskID
+ 000005BD  E8 00000000 E	    call WriteString
+ 000005C2  E8 00000000 E	    call ReadInt
+				    
+ 000005C7  E8 FFFFFCC5		    call FindEmployeeByID
+ 000005CC  83 F8 FF		    cmp eax, -1
+ 000005CF  74 7D		    je EditError
+
+ 000005D1  8B F0		    mov esi, eax        ; ESI holds record offset
+
+				    ; Prompt new Basic
+ 000005D3  BA 00000B1B R	    mov edx, offset str_GetBasic
+ 000005D8  E8 00000000 E	    call WriteString
+ 000005DD  B8 000001F4		    mov eax, 500
+ 000005E2  BB 00004E20		    mov ebx, 20000
+ 000005E7  E8 FFFFFC7A		    call ValidateSalary
+ 000005EC  89 46 1C		    mov dword ptr [esi+28], eax
+
+				    ; Prompt new Allowances
+ 000005EF  BA 00000B43 R	    mov edx, offset str_GetAllow
+ 000005F4  E8 00000000 E	    call WriteString
+ 000005F9  B8 00000000		    mov eax, 0
+ 000005FE  BB 00001388		    mov ebx, 5000
+ 00000603  E8 FFFFFC5E		    call ValidateSalary
+ 00000608  89 46 20		    mov dword ptr [esi+32], eax
+
+				    ; Prompt new Deductions
+ 0000060B  BA 00000B66 R	    mov edx, offset str_GetDed
+ 00000610  E8 00000000 E	    call WriteString
+ 00000615  B8 00000000		    mov eax, 0
+ 0000061A  BB 00000BB8		    mov ebx, 3000
+ 0000061F  E8 FFFFFC42		    call ValidateSalary
+ 00000624  89 46 24		    mov dword ptr [esi+36], eax
+
+				    ; Recalc Net
+ 00000627  8B 46 1C		    mov eax, dword ptr [esi+28]
+ 0000062A  8B 5E 20		    mov ebx, dword ptr [esi+32]
+ 0000062D  8B 56 24		    mov edx, dword ptr [esi+36]
+ 00000630  E8 FFFFFC57		    call CalcNetSalary
+ 00000635  89 46 28		    mov dword ptr [esi+40], eax
+
+				    ; Stats are now out of sync, trigger full rebuild
+ 00000638  E8 FFFFFDF4		    call RebuildStatistics
+				    
+ 0000063D  BA 00000A6E R	    mov edx, offset str_MsgEdited
+ 00000642  E8 00000000 E	    call WriteString
+ 00000647  E8 00000000 E	    call Crlf
+ 0000064C  EB 0F		    jmp EndEdit
+
+ 0000064E			EditError:
+ 0000064E  BA 00000A38 R	    mov edx, offset str_MsgNotFound
+ 00000653  E8 00000000 E	    call WriteString
+ 00000658  E8 00000000 E	    call Crlf
+
+ 0000065D			EndEdit:
+ 0000065D  5E			    pop esi
+ 0000065E  5A			    pop edx
+ 0000065F  59			    pop ecx
+ 00000660  5B			    pop ebx
+ 00000661  58			    pop eax
+ 00000662  C3			    ret
+ 00000663			EditEmployee ENDP
+
+				; =================================================================
+				; DELETE EMPLOYEE (BONUS)
+				; Locates by ID. Overwrites record by memory-shifting all subsequent
+				; array elements backwards by 44 bytes using REP MOVSB.
+				; =================================================================
+ 00000663			DeleteEmployee PROC
+ 00000663  50			    push eax
+ 00000664  51			    push ecx
+ 00000665  52			    push edx
+ 00000666  56			    push esi
+ 00000667  57			    push edi
+
+ 00000668  BA 00000B89 R	    mov edx, offset str_AskID
+ 0000066D  E8 00000000 E	    call WriteString
+ 00000672  E8 00000000 E	    call ReadInt
+				    
+ 00000677  E8 FFFFFC15		    call FindEmployeeByID
+ 0000067C  83 F8 FF		    cmp eax, -1
+ 0000067F  74 3C		    je DeleteError
+
+ 00000681  8B F8		    mov edi, eax        ; EDI = Destination (Record being overwritten)
+ 00000683  8B F0		    mov esi, eax
+ 00000685  83 C6 2C		    add esi, RECORD_SIZE ; ESI = Source (Next record)
+
+				    ; Calculate number of bytes to shift
+				    ; Total Array Bytes = employeeCount * 44
+				    ; Bytes to shift = TotalBytes - (ESI - Offset EmployeeArray)
+ 00000688  A1 00000898 R	    mov eax, employeeCount
+ 0000068D  6B C0 2C		    imul eax, eax, RECORD_SIZE
+ 00000690  B9 00000000 R	    mov ecx, offset EmployeeArray
+ 00000695  03 C8		    add ecx, eax        ; ECX = Absolute end address of populated array
+ 00000697  2B CE		    sub ecx, esi        ; ECX = Remaining bytes to shift
+				    
+ 00000699  83 F9 00		    cmp ecx, 0
+ 0000069C  7E 03		    jle SkipShift       ; If it was the last record, no shift needed
+
+ 0000069E  FC			    cld                 ; Clear direction flag (forward shift)
+ 0000069F  F3/ A4		    rep movsb           ; Shift memory
+
+ 000006A1			SkipShift:
+ 000006A1  FF 0D 00000898 R	    dec employeeCount
+ 000006A7  E8 FFFFFD85		    call RebuildStatistics
+				    
+ 000006AC  BA 00000A4F R	    mov edx, offset str_MsgDeleted
+ 000006B1  E8 00000000 E	    call WriteString
+ 000006B6  E8 00000000 E	    call Crlf
+ 000006BB  EB 0F		    jmp EndDelete
+
+ 000006BD			DeleteError:
+ 000006BD  BA 00000A38 R	    mov edx, offset str_MsgNotFound
+ 000006C2  E8 00000000 E	    call WriteString
+ 000006C7  E8 00000000 E	    call Crlf
+
+ 000006CC			EndDelete:
+ 000006CC  5F			    pop edi
+ 000006CD  5E			    pop esi
+ 000006CE  5A			    pop edx
+ 000006CF  59			    pop ecx
+ 000006D0  58			    pop eax
+ 000006D1  C3			    ret
+ 000006D2			DeleteEmployee ENDP
+
+				END main
+Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 13:37:34
+!Employee Salary Management Syste			     Symbols 2 - 1
+
+
+
+
+Structures and Unions:
+
+                N a m e                  Size
+                                         Offset      Type
+
+CONSOLE_CURSOR_INFO  . . . . . .	 00000008
+  dwSize . . . . . . . . . . . .	 00000000	 DWord
+  bVisible . . . . . . . . . . .	 00000004	 DWord
+CONSOLE_SCREEN_BUFFER_INFO . . .	 00000016
+  dwSize . . . . . . . . . . . .	 00000000	 DWord
+  dwCursorPosition . . . . . . .	 00000004	 DWord
+  wAttributes  . . . . . . . . .	 00000008	 Word
+  srWindow . . . . . . . . . . .	 0000000A	 QWord
+  dwMaximumWindowSize  . . . . .	 00000012	 DWord
+COORD  . . . . . . . . . . . . .	 00000004
+  X  . . . . . . . . . . . . . .	 00000000	 Word
+  Y  . . . . . . . . . . . . . .	 00000002	 Word
+FILETIME . . . . . . . . . . . .	 00000008
+  loDateTime . . . . . . . . . .	 00000000	 DWord
+  hiDateTime . . . . . . . . . .	 00000004	 DWord
+FOCUS_EVENT_RECORD . . . . . . .	 00000004
+  bSetFocus  . . . . . . . . . .	 00000000	 DWord
+FPU_ENVIRON  . . . . . . . . . .	 0000001C
+  controlWord  . . . . . . . . .	 00000000	 Word
+  statusWord . . . . . . . . . .	 00000004	 Word
+  tagWord  . . . . . . . . . . .	 00000008	 Word
+  instrPointerOffset . . . . . .	 0000000C	 DWord
+  instrPointerSelector . . . . .	 00000010	 DWord
+  operandPointerOffset . . . . .	 00000014	 DWord
+  operandPointerSelector . . . .	 00000018	 Word
+INPUT_RECORD . . . . . . . . . .	 00000014
+  EventType  . . . . . . . . . .	 00000000	 Word
+  Event  . . . . . . . . . . . .	 00000004	 XmmWord
+  bKeyDown . . . . . . . . . . .	 00000000	 DWord
+  wRepeatCount . . . . . . . . .	 00000004	 Word
+  wVirtualKeyCode  . . . . . . .	 00000006	 Word
+  wVirtualScanCode . . . . . . .	 00000008	 Word
+  uChar  . . . . . . . . . . . .	 0000000A	 Word
+  UnicodeChar  . . . . . . . . .	 00000000	 Word
+  AsciiChar  . . . . . . . . . .	 00000000	 Byte
+  dwControlKeyState  . . . . . .	 0000000C	 DWord
+  dwMousePosition  . . . . . . .	 00000000	 DWord
+  dwButtonState  . . . . . . . .	 00000004	 DWord
+  dwMouseControlKeyState . . . .	 00000008	 DWord
+  dwEventFlags . . . . . . . . .	 0000000C	 DWord
+  dwSize . . . . . . . . . . . .	 00000000	 DWord
+  dwCommandId  . . . . . . . . .	 00000000	 DWord
+  bSetFocus  . . . . . . . . . .	 00000000	 DWord
+KEY_EVENT_RECORD . . . . . . . .	 00000010
+  bKeyDown . . . . . . . . . . .	 00000000	 DWord
+  wRepeatCount . . . . . . . . .	 00000004	 Word
+  wVirtualKeyCode  . . . . . . .	 00000006	 Word
+  wVirtualScanCode . . . . . . .	 00000008	 Word
+  uChar  . . . . . . . . . . . .	 0000000A	 Word
+  UnicodeChar  . . . . . . . . .	 00000000	 Word
+  AsciiChar  . . . . . . . . . .	 00000000	 Byte
+  dwControlKeyState  . . . . . .	 0000000C	 DWord
+MENU_EVENT_RECORD  . . . . . . .	 00000004
+  dwCommandId  . . . . . . . . .	 00000000	 DWord
+MOUSE_EVENT_RECORD . . . . . . .	 00000010
+  dwMousePosition  . . . . . . .	 00000000	 DWord
+  dwButtonState  . . . . . . . .	 00000004	 DWord
+  dwMouseControlKeyState . . . .	 00000008	 DWord
+  dwEventFlags . . . . . . . . .	 0000000C	 DWord
+SMALL_RECT . . . . . . . . . . .	 00000008
+  Left . . . . . . . . . . . . .	 00000000	 Word
+  Top  . . . . . . . . . . . . .	 00000002	 Word
+  Right  . . . . . . . . . . . .	 00000004	 Word
+  Bottom . . . . . . . . . . . .	 00000006	 Word
+SYSTEMTIME . . . . . . . . . . .	 00000010
+  wYear  . . . . . . . . . . . .	 00000000	 Word
+  wMonth . . . . . . . . . . . .	 00000002	 Word
+  wDayOfWeek . . . . . . . . . .	 00000004	 Word
+  wDay . . . . . . . . . . . . .	 00000006	 Word
+  wHour  . . . . . . . . . . . .	 00000008	 Word
+  wMinute  . . . . . . . . . . .	 0000000A	 Word
+  wSecond  . . . . . . . . . . .	 0000000C	 Word
+  wMilliseconds  . . . . . . . .	 0000000E	 Word
+WINDOW_BUFFER_SIZE_RECORD  . . .	 00000004
+  dwSize . . . . . . . . . . . .	 00000000	 DWord
+
+
+Segments and Groups:
+
+                N a m e                 Size     Length   Align   Combine Class
+
+FLAT . . . . . . . . . . . . . .	GROUP
+STACK  . . . . . . . . . . . . .	32 Bit	 00001000 Para	  Stack	  'STACK'	 
+_DATA  . . . . . . . . . . . . .	32 Bit	 00000CF5 Para	  Public  'DATA'	
+_TEXT  . . . . . . . . . . . . .	32 Bit	 000006D2 Para	  Public  'CODE'	
+
+
+Procedures, parameters, and locals:
+
+                N a m e                 Type     Value    Attr
+
+AddEmployee  . . . . . . . . . .	P Near	 0000015B _TEXT	Length= 0000010B Public STDCALL
+  HasSpace . . . . . . . . . . .	L Near	 0000017E _TEXT	
+  DeptLoop . . . . . . . . . . .	L Near	 000001B5 _TEXT	
+  InvalidDept  . . . . . . . . .	L Near	 000001D3 _TEXT	
+  ValidDept  . . . . . . . . . .	L Near	 000001E4 _TEXT	
+  EndAdd . . . . . . . . . . . .	L Near	 00000260 _TEXT	
+CalcNetSalary  . . . . . . . . .	P Near	 0000028C _TEXT	Length= 00000005 Public STDCALL
+CloseFile  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+CloseHandle  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Clrscr . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+CreateFileA  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+CreateOutputFile . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Crlf . . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Delay  . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+DeleteEmployee . . . . . . . . .	P Near	 00000663 _TEXT	Length= 0000006F Public STDCALL
+  SkipShift  . . . . . . . . . .	L Near	 000006A1 _TEXT	
+  DeleteError  . . . . . . . . .	L Near	 000006BD _TEXT	
+  EndDelete  . . . . . . . . . .	L Near	 000006CC _TEXT	
+DisplayDepartmentStats . . . . .	P Near	 00000466 _TEXT	Length= 000000CA Public STDCALL
+  StatsLoop  . . . . . . . . . .	L Near	 0000048E _TEXT	
+  PrintEmpty . . . . . . . . . .	L Near	 00000506 _TEXT	
+  NextDept . . . . . . . . . . .	L Near	 0000051F _TEXT	
+DisplayHistogram . . . . . . . .	P Near	 00000530 _TEXT	Length= 00000083 Public STDCALL
+  HistLoop . . . . . . . . . . .	L Near	 00000552 _TEXT	
+  P1 . . . . . . . . . . . . . .	L Near	 00000569 _TEXT	
+  P2 . . . . . . . . . . . . . .	L Near	 00000570 _TEXT	
+  P3 . . . . . . . . . . . . . .	L Near	 00000577 _TEXT	
+  P4 . . . . . . . . . . . . . .	L Near	 0000057E _TEXT	
+  P5 . . . . . . . . . . . . . .	L Near	 00000585 _TEXT	
+  PrintL . . . . . . . . . . . .	L Near	 0000058A _TEXT	
+  StarLoop . . . . . . . . . . .	L Near	 0000059A _TEXT	
+  NextBar  . . . . . . . . . . .	L Near	 000005A3 _TEXT	
+DisplayPaySlip . . . . . . . . .	P Near	 000002B9 _TEXT	Length= 000000FD Public STDCALL
+  PrintNotFound  . . . . . . . .	L Near	 000003A2 _TEXT	
+  EndDisplay . . . . . . . . . .	L Near	 000003B1 _TEXT	
+DumpMem  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+DumpRegs . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+EditEmployee . . . . . . . . . .	P Near	 000005B3 _TEXT	Length= 000000B0 Public STDCALL
+  EditError  . . . . . . . . . .	L Near	 0000064E _TEXT	
+  EndEdit  . . . . . . . . . . .	L Near	 0000065D _TEXT	
+ExitProcess  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+FileTimeToDosDateTime  . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+FileTimeToSystemTime . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+FindEmployeeByID . . . . . . . .	P Near	 00000291 _TEXT	Length= 00000028 Public STDCALL
+  FindLoop . . . . . . . . . . .	L Near	 000002A3 _TEXT	
+  NotFound . . . . . . . . . . .	L Near	 000002AD _TEXT	
+  Found  . . . . . . . . . . . .	L Near	 000002B4 _TEXT	
+  EndFind  . . . . . . . . . . .	L Near	 000002B6 _TEXT	
+FlushConsoleInputBuffer  . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+FormatMessageA . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetCommandLineA  . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetCommandTail . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetConsoleCP . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetConsoleCursorInfo . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetConsoleMode . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetConsoleScreenBufferInfo . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetDateTime  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetFileTime  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetKeyState  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetLastError . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetLocalTime . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetMaxXY . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetMseconds  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetNumberOfConsoleInputEvents  .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetProcessHeap . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetStdHandle . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetSystemTime  . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetTextColor . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+GetTickCount . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Gotoxy . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+HeapAlloc  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+HeapCreate . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+HeapDestroy  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+HeapFree . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+HeapSize . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+InitializeSystem . . . . . . . .	P Near	 0000010B _TEXT	Length= 00000050 Public STDCALL
+  InitLoop . . . . . . . . . . .	L Near	 00000121 _TEXT	
+IsDigit  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+LocalFree  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+MessageBoxA  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+MsgBoxAsk  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+MsgBox . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+OpenInputFile  . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ParseDecimal32 . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ParseInteger32 . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+PeekConsoleInputA  . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Random32 . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+RandomRange  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Randomize  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadChar . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadConsoleA . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadConsoleInputA  . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadDec  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadFile . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadFloat  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadFromFile . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadHex  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadInt  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadKeyFlush . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadKey  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ReadString . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+RebuildStatistics  . . . . . . .	P Near	 00000431 _TEXT	Length= 00000035 Public STDCALL
+  RebuildLoop  . . . . . . . . .	L Near	 00000450 _TEXT	
+  EndRebuild . . . . . . . . . .	L Near	 00000461 _TEXT	
+SetConsoleCursorInfo . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetConsoleCursorPosition . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetConsoleMode . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetConsoleScreenBufferSize . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetConsoleTextAttribute  . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetConsoleTitleA . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetConsoleWindowInfo . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetFilePointer . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetLocalTime . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SetTextColor . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+ShowFPUStack . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Sleep  . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+StrLength  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Str_compare  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Str_copy . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Str_length . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Str_trim . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+Str_ucase  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+SystemTimeToFileTime . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+UpdateStatistics . . . . . . . .	P Near	 000003B6 _TEXT	Length= 0000007B Public STDCALL
+  CheckMax . . . . . . . . . . .	L Near	 000003D7 _TEXT	
+  CheckBracket . . . . . . . . .	L Near	 000003E5 _TEXT	
+  Bracket0 . . . . . . . . . . .	L Near	 00000407 _TEXT	
+  Bracket1 . . . . . . . . . . .	L Near	 0000040F _TEXT	
+  Bracket2 . . . . . . . . . . .	L Near	 00000417 _TEXT	
+  Bracket3 . . . . . . . . . . .	L Near	 0000041F _TEXT	
+  Bracket4 . . . . . . . . . . .	L Near	 00000427 _TEXT	
+  EndUpdate  . . . . . . . . . .	L Near	 0000042D _TEXT	
+ValidateSalary . . . . . . . . .	P Near	 00000266 _TEXT	Length= 00000026 Public STDCALL
+  InputValLoop . . . . . . . . .	L Near	 0000026D _TEXT	
+  ValError . . . . . . . . . . .	L Near	 0000027C _TEXT	
+  ValDone  . . . . . . . . . . .	L Near	 00000288 _TEXT	
+WaitMsg  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteBinB  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteBin . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteChar  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteConsoleA  . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteConsoleOutputAttribute  . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteConsoleOutputCharacterA . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteDec . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteFile  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteFloat . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteHexB  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteHex . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteInt . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteStackFrameName  . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteStackFrame  . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteString  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteToFile  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+WriteWindowsMsg  . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
+main . . . . . . . . . . . . . .	P Near	 00000000 _TEXT	Length= 0000010B Public STDCALL
+  MenuLoop . . . . . . . . . . .	L Near	 00000005 _TEXT	
+  RouteAdd . . . . . . . . . . .	L Near	 000000C8 _TEXT	
+  RouteDisplay . . . . . . . . .	L Near	 000000D2 _TEXT	
+  RouteStats . . . . . . . . . .	L Near	 000000DC _TEXT	
+  RouteHist  . . . . . . . . . .	L Near	 000000E6 _TEXT	
+  RouteEdit  . . . . . . . . . .	L Near	 000000F0 _TEXT	
+  RouteDelete  . . . . . . . . .	L Near	 000000FA _TEXT	
+  RouteExit  . . . . . . . . . .	L Near	 00000104 _TEXT	
+printf . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External C
+scanf  . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External C
+wsprintfA  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External C
+
+
+Symbols:
+
+                N a m e                 Type     Value    Attr
+
+@CodeSize  . . . . . . . . . . .	Number	 00000000h   
+@DataSize  . . . . . . . . . . .	Number	 00000000h   
+@Interface . . . . . . . . . . .	Number	 00000003h   
+@Model . . . . . . . . . . . . .	Number	 00000007h   
+@code  . . . . . . . . . . . . .	Text   	 _TEXT
+@data  . . . . . . . . . . . . .	Text   	 FLAT
+@fardata?  . . . . . . . . . . .	Text   	 FLAT
+@fardata . . . . . . . . . . . .	Text   	 FLAT
+@stack . . . . . . . . . . . . .	Text   	 FLAT
+ALT_MASK . . . . . . . . . . . .	Number	 00000003h   
+CAPSLOCK_ON  . . . . . . . . . .	Number	 00000080h   
+CREATE_ALWAYS  . . . . . . . . .	Number	 00000002h   
+CREATE_NEW . . . . . . . . . . .	Number	 00000001h   
+CTRL_MASK  . . . . . . . . . . .	Number	 0000000Ch   
+CreateFile . . . . . . . . . . .	Text   	 CreateFileA
+DO_NOT_SHARE . . . . . . . . . .	Number	 00000000h   
+ENABLE_ECHO_INPUT  . . . . . . .	Number	 00000004h   
+ENABLE_LINE_INPUT  . . . . . . .	Number	 00000002h   
+ENABLE_MOUSE_INPUT . . . . . . .	Number	 00000010h   
+ENABLE_PROCESSED_INPUT . . . . .	Number	 00000001h   
+ENABLE_PROCESSED_OUTPUT  . . . .	Number	 00000001h   
+ENABLE_WINDOW_INPUT  . . . . . .	Number	 00000008h   
+ENABLE_WRAP_AT_EOL_OUTPUT  . . .	Number	 00000002h   
+ENHANCED_KEY . . . . . . . . . .	Number	 00000100h   
+EmployeeArray  . . . . . . . . .	Byte	 00000000 _DATA	
+FALSE  . . . . . . . . . . . . .	Number	 00000000h   
+FILE_APPEND_DATA . . . . . . . .	Number	 00000004h   
+FILE_ATTRIBUTE_ARCHIVE . . . . .	Number	 00000020h   
+FILE_ATTRIBUTE_COMPRESSED  . . .	Number	 00000800h   
+FILE_ATTRIBUTE_DEVICE  . . . . .	Number	 00000040h   
+FILE_ATTRIBUTE_DIRECTORY . . . .	Number	 00000010h   
+FILE_ATTRIBUTE_ENCRYPTED . . . .	Number	 00004000h   
+FILE_ATTRIBUTE_HIDDEN  . . . . .	Number	 00000002h   
+FILE_ATTRIBUTE_NORMAL  . . . . .	Number	 00000080h   
+FILE_ATTRIBUTE_NOT_CONTENT_INDEXED .	Number	 00002000h   
+FILE_ATTRIBUTE_OFFLINE . . . . .	Number	 00001000h   
+FILE_ATTRIBUTE_READONLY  . . . .	Number	 00000001h   
+FILE_ATTRIBUTE_REPARSE_POINT . .	Number	 00000400h   
+FILE_ATTRIBUTE_SPARSE_FILE . . .	Number	 00000200h   
+FILE_ATTRIBUTE_SYSTEM  . . . . .	Number	 00000004h   
+FILE_ATTRIBUTE_TEMPORARY . . . .	Number	 00000100h   
+FILE_BEGIN . . . . . . . . . . .	Number	 00000000h   
+FILE_CURRENT . . . . . . . . . .	Number	 00000001h   
+FILE_DELETE_CHILD  . . . . . . .	Number	 00000040h   
+FILE_END . . . . . . . . . . . .	Number	 00000002h   
+FILE_READ_DATA . . . . . . . . .	Number	 00000001h   
+FILE_SHARE_DELETE  . . . . . . .	Number	 00000004h   
+FILE_SHARE_READ  . . . . . . . .	Number	 00000001h   
+FILE_SHARE_WRITE . . . . . . . .	Number	 00000002h   
+FILE_WRITE_DATA  . . . . . . . .	Number	 00000002h   
+FOCUS_EVENT  . . . . . . . . . .	Number	 00000010h   
+FORMAT_MESSAGE_ALLOCATE_BUFFER .	Number	 00000100h   
+FORMAT_MESSAGE_FROM_SYSTEM . . .	Number	 00001000h   
+FormatMessage  . . . . . . . . .	Text   	 FormatMessageA
+GENERIC_ALL  . . . . . . . . . .	Number	 10000000h   
+GENERIC_EXECUTE  . . . . . . . .	Number	 20000000h   
+GENERIC_READ . . . . . . . . . .	Number	 -80000000h   
+GENERIC_WRITE  . . . . . . . . .	Number	 40000000h   
+GetCommandLine . . . . . . . . .	Text   	 GetCommandLineA
+HANDLE . . . . . . . . . . . . .	Text   	 DWORD
+HEAP_GENERATE_EXCEPTIONS . . . .	Number	 00000004h   
+HEAP_GROWABLE  . . . . . . . . .	Number	 00000002h   
+HEAP_NO_SERIALIZE  . . . . . . .	Number	 00000001h   
+HEAP_REALLOC_IN_PLACE_ONLY . . .	Number	 00000010h   
+HEAP_ZERO_MEMORY . . . . . . . .	Number	 00000008h   
+IDABORT  . . . . . . . . . . . .	Number	 00000003h   
+IDCANCEL . . . . . . . . . . . .	Number	 00000002h   
+IDCLOSE  . . . . . . . . . . . .	Number	 00000008h   
+IDCONTINUE . . . . . . . . . . .	Number	 0000000Bh   
+IDHELP . . . . . . . . . . . . .	Number	 00000009h   
+IDIGNORE . . . . . . . . . . . .	Number	 00000005h   
+IDNO . . . . . . . . . . . . . .	Number	 00000007h   
+IDOK . . . . . . . . . . . . . .	Number	 00000001h   
+IDRETRY  . . . . . . . . . . . .	Number	 00000004h   
+IDTIMEOUT  . . . . . . . . . . .	Number	 00007D00h   
+IDTRYAGAIN . . . . . . . . . . .	Number	 0000000Ah   
+IDYES  . . . . . . . . . . . . .	Number	 00000006h   
+INVALID_HANDLE_VALUE . . . . . .	Number	 -00000001h   
+KBDOWN_FLAG  . . . . . . . . . .	Number	 00000001h   
+KEY_EVENT  . . . . . . . . . . .	Number	 00000001h   
+KEY_MASKS  . . . . . . . . . . .	Number	 0000001Fh   
+LEFT_ALT_PRESSED . . . . . . . .	Number	 00000002h   
+LEFT_CTRL_PRESSED  . . . . . . .	Number	 00000008h   
+MAX_EMPLOYEES  . . . . . . . . .	Number	 00000032h   
+MB_ABORTRETRYIGNORE  . . . . . .	Number	 00000002h   
+MB_APPLMODAL . . . . . . . . . .	Number	 00000000h   
+MB_CANCELTRYCONTINUE . . . . . .	Number	 00000006h   
+MB_DEFBUTTON1  . . . . . . . . .	Number	 00000000h   
+MB_DEFBUTTON2  . . . . . . . . .	Number	 00000100h   
+MB_DEFBUTTON3  . . . . . . . . .	Number	 00000200h   
+MB_DEFBUTTON4  . . . . . . . . .	Number	 00000300h   
+MB_HELP  . . . . . . . . . . . .	Number	 00004000h   
+MB_ICONASTERISK  . . . . . . . .	Number	 00000040h   
+MB_ICONERROR . . . . . . . . . .	Number	 00000010h   
+MB_ICONEXCLAMATION . . . . . . .	Number	 00000030h   
+MB_ICONHAND  . . . . . . . . . .	Number	 00000010h   
+MB_ICONINFORMATION . . . . . . .	Number	 00000040h   
+MB_ICONQUESTION  . . . . . . . .	Number	 00000020h   
+MB_ICONSTOP  . . . . . . . . . .	Number	 00000010h   
+MB_ICONWARNING . . . . . . . . .	Number	 00000030h   
+MB_OKCANCEL  . . . . . . . . . .	Number	 00000001h   
+MB_OK  . . . . . . . . . . . . .	Number	 00000000h   
+MB_RETRYCANCEL . . . . . . . . .	Number	 00000005h   
+MB_SYSTEMMODAL . . . . . . . . .	Number	 00001000h   
+MB_TASKMODAL . . . . . . . . . .	Number	 00002000h   
+MB_USERICON  . . . . . . . . . .	Number	 00000080h   
+MB_YESNOCANCEL . . . . . . . . .	Number	 00000003h   
+MB_YESNO . . . . . . . . . . . .	Number	 00000004h   
+MENU_EVENT . . . . . . . . . . .	Number	 00000008h   
+MOUSE_EVENT  . . . . . . . . . .	Number	 00000002h   
+MessageBox . . . . . . . . . . .	Text   	 MessageBoxA
+NULL . . . . . . . . . . . . . .	Number	 00000000h   
+NUMLOCK_ON . . . . . . . . . . .	Number	 00000020h   
+OPEN_ALWAYS  . . . . . . . . . .	Number	 00000004h   
+OPEN_EXISTING  . . . . . . . . .	Number	 00000003h   
+PeekConsoleInput . . . . . . . .	Text   	 PeekConsoleInputA
+RECORD_SIZE  . . . . . . . . . .	Number	 0000002Ch   
+RIGHT_ALT_PRESSED  . . . . . . .	Number	 00000001h   
+RIGHT_CTRL_PRESSED . . . . . . .	Number	 00000004h   
+ReadConsoleInput . . . . . . . .	Text   	 ReadConsoleInputA
+ReadConsole  . . . . . . . . . .	Text   	 ReadConsoleA
+SCROLLLOCK_ON  . . . . . . . . .	Number	 00000040h   
+SHIFT_MASK . . . . . . . . . . .	Number	 00000010h   
+SHIFT_PRESSED  . . . . . . . . .	Number	 00000010h   
+STD_ERROR_HANDLE . . . . . . . .	Number	 -0000000Ch   
+STD_INPUT_HANDLE . . . . . . . .	Number	 -0000000Ah   
+STD_OUTPUT_HANDLE  . . . . . . .	Number	 -0000000Bh   
+SetConsoleTitle  . . . . . . . .	Text   	 SetConsoleTitleA
+TAB  . . . . . . . . . . . . . .	Number	 00000009h   
+TRUE . . . . . . . . . . . . . .	Number	 00000001h   
+TRUNCATE_EXISTING  . . . . . . .	Number	 00000005h   
+VK_11  . . . . . . . . . . . . .	Number	 000000BDh   
+VK_12  . . . . . . . . . . . . .	Number	 000000BBh   
+VK_ADD . . . . . . . . . . . . .	Number	 0000006Bh   
+VK_BACK  . . . . . . . . . . . .	Number	 00000008h   
+VK_CANCEL  . . . . . . . . . . .	Number	 00000003h   
+VK_CAPITAL . . . . . . . . . . .	Number	 00000014h   
+VK_CLEAR . . . . . . . . . . . .	Number	 0000000Ch   
+VK_CONTROL . . . . . . . . . . .	Number	 00000011h   
+VK_DECIMAL . . . . . . . . . . .	Number	 0000006Eh   
+VK_DELETE  . . . . . . . . . . .	Number	 0000002Eh   
+VK_DIVIDE  . . . . . . . . . . .	Number	 0000006Fh   
+VK_DOWN  . . . . . . . . . . . .	Number	 00000028h   
+VK_END . . . . . . . . . . . . .	Number	 00000023h   
+VK_ESCAPE  . . . . . . . . . . .	Number	 0000001Bh   
+VK_EXECUTE . . . . . . . . . . .	Number	 0000002Bh   
+VK_F10 . . . . . . . . . . . . .	Number	 00000079h   
+VK_F11 . . . . . . . . . . . . .	Number	 0000007Ah   
+VK_F12 . . . . . . . . . . . . .	Number	 0000007Bh   
+VK_F13 . . . . . . . . . . . . .	Number	 0000007Ch   
+VK_F14 . . . . . . . . . . . . .	Number	 0000007Dh   
+VK_F15 . . . . . . . . . . . . .	Number	 0000007Eh   
+VK_F16 . . . . . . . . . . . . .	Number	 0000007Fh   
+VK_F17 . . . . . . . . . . . . .	Number	 00000080h   
+VK_F18 . . . . . . . . . . . . .	Number	 00000081h   
+VK_F19 . . . . . . . . . . . . .	Number	 00000082h   
+VK_F1  . . . . . . . . . . . . .	Number	 00000070h   
+VK_F20 . . . . . . . . . . . . .	Number	 00000083h   
+VK_F21 . . . . . . . . . . . . .	Number	 00000084h   
+VK_F22 . . . . . . . . . . . . .	Number	 00000085h   
+VK_F23 . . . . . . . . . . . . .	Number	 00000086h   
+VK_F24 . . . . . . . . . . . . .	Number	 00000087h   
+VK_F2  . . . . . . . . . . . . .	Number	 00000071h   
+VK_F3  . . . . . . . . . . . . .	Number	 00000072h   
+VK_F4  . . . . . . . . . . . . .	Number	 00000073h   
+VK_F5  . . . . . . . . . . . . .	Number	 00000074h   
+VK_F6  . . . . . . . . . . . . .	Number	 00000075h   
+VK_F7  . . . . . . . . . . . . .	Number	 00000076h   
+VK_F8  . . . . . . . . . . . . .	Number	 00000077h   
+VK_F9  . . . . . . . . . . . . .	Number	 00000078h   
+VK_HELP  . . . . . . . . . . . .	Number	 0000002Fh   
+VK_HOME  . . . . . . . . . . . .	Number	 00000024h   
+VK_INSERT  . . . . . . . . . . .	Number	 0000002Dh   
+VK_LBUTTON . . . . . . . . . . .	Number	 00000001h   
+VK_LCONTROL  . . . . . . . . . .	Number	 000000A2h   
+VK_LEFT  . . . . . . . . . . . .	Number	 00000025h   
+VK_LMENU . . . . . . . . . . . .	Number	 000000A4h   
+VK_LSHIFT  . . . . . . . . . . .	Number	 000000A0h   
+VK_MENU  . . . . . . . . . . . .	Number	 00000012h   
+VK_MULTIPLY  . . . . . . . . . .	Number	 0000006Ah   
+VK_NEXT  . . . . . . . . . . . .	Number	 00000022h   
+VK_NUMLOCK . . . . . . . . . . .	Number	 00000090h   
+VK_NUMPAD0 . . . . . . . . . . .	Number	 00000060h   
+VK_NUMPAD1 . . . . . . . . . . .	Number	 00000061h   
+VK_NUMPAD2 . . . . . . . . . . .	Number	 00000062h   
+VK_NUMPAD3 . . . . . . . . . . .	Number	 00000063h   
+VK_NUMPAD4 . . . . . . . . . . .	Number	 00000064h   
+VK_NUMPAD5 . . . . . . . . . . .	Number	 00000065h   
+VK_NUMPAD6 . . . . . . . . . . .	Number	 00000066h   
+VK_NUMPAD7 . . . . . . . . . . .	Number	 00000067h   
+VK_NUMPAD8 . . . . . . . . . . .	Number	 00000068h   
+VK_NUMPAD9 . . . . . . . . . . .	Number	 00000069h   
+VK_PAUSE . . . . . . . . . . . .	Number	 00000013h   
+VK_PRINT . . . . . . . . . . . .	Number	 0000002Ah   
+VK_PRIOR . . . . . . . . . . . .	Number	 00000021h   
+VK_RBUTTON . . . . . . . . . . .	Number	 00000002h   
+VK_RCONTROL  . . . . . . . . . .	Number	 000000A3h   
+VK_RETURN  . . . . . . . . . . .	Number	 0000000Dh   
+VK_RIGHT . . . . . . . . . . . .	Number	 00000027h   
+VK_RMENU . . . . . . . . . . . .	Number	 000000A5h   
+VK_RSHIFT  . . . . . . . . . . .	Number	 000000A1h   
+VK_SCROLL  . . . . . . . . . . .	Number	 00000091h   
+VK_SEPARATER . . . . . . . . . .	Number	 0000006Ch   
+VK_SHIFT . . . . . . . . . . . .	Number	 00000010h   
+VK_SNAPSHOT  . . . . . . . . . .	Number	 0000002Ch   
+VK_SPACE . . . . . . . . . . . .	Number	 00000020h   
+VK_SUBTRACT  . . . . . . . . . .	Number	 0000006Dh   
+VK_TAB . . . . . . . . . . . . .	Number	 00000009h   
+VK_UP  . . . . . . . . . . . . .	Number	 00000026h   
+WINDOW_BUFFER_SIZE_EVENT . . . .	Number	 00000004h   
+WriteConsoleOutputCharacter  . .	Text   	 WriteConsoleOutputCharacterA
+WriteConsole . . . . . . . . . .	Text   	 WriteConsoleA
+black  . . . . . . . . . . . . .	Number	 00000000h   
+blue . . . . . . . . . . . . . .	Number	 00000001h   
+bracketCount . . . . . . . . . .	DWord	 000008EC _DATA	
+brown  . . . . . . . . . . . . .	Number	 00000006h   
+cyan . . . . . . . . . . . . . .	Number	 00000003h   
+deptCount  . . . . . . . . . . .	DWord	 0000089C _DATA	
+deptMax  . . . . . . . . . . . .	DWord	 000008D8 _DATA	
+deptMin  . . . . . . . . . . . .	DWord	 000008C4 _DATA	
+deptTotal  . . . . . . . . . . .	DWord	 000008B0 _DATA	
+employeeCount  . . . . . . . . .	DWord	 00000898 _DATA	
+exit . . . . . . . . . . . . . .	Text   	 INVOKE ExitProcess,0
+gray . . . . . . . . . . . . . .	Number	 00000008h   
+green  . . . . . . . . . . . . .	Number	 00000002h   
+lightBlue  . . . . . . . . . . .	Number	 00000009h   
+lightCyan  . . . . . . . . . . .	Number	 0000000Bh   
+lightGray  . . . . . . . . . . .	Number	 00000007h   
+lightGreen . . . . . . . . . . .	Number	 0000000Ah   
+lightMagenta . . . . . . . . . .	Number	 0000000Dh   
+lightRed . . . . . . . . . . . .	Number	 0000000Ch   
+magenta  . . . . . . . . . . . .	Number	 00000005h   
+red  . . . . . . . . . . . . . .	Number	 00000004h   
+str_AskID  . . . . . . . . . . .	Byte	 00000B89 _DATA	
+str_Choice . . . . . . . . . . .	Byte	 000009CF _DATA	
+str_DAvg . . . . . . . . . . . .	Byte	 00000C57 _DATA	
+str_DCount . . . . . . . . . . .	Byte	 00000C4D _DATA	
+str_DMax . . . . . . . . . . . .	Byte	 00000C73 _DATA	
+str_DMin . . . . . . . . . . . .	Byte	 00000C67 _DATA	
+str_DNum . . . . . . . . . . . .	Byte	 00000C41 _DATA	
+str_DeptHead . . . . . . . . . .	Byte	 00000C23 _DATA	
+str_Divider  . . . . . . . . . .	Byte	 00000A8D _DATA	
+str_GetAllow . . . . . . . . . .	Byte	 00000B43 _DATA	
+str_GetBasic . . . . . . . . . .	Byte	 00000B1B _DATA	
+str_GetDed . . . . . . . . . . .	Byte	 00000B66 _DATA	
+str_GetDept  . . . . . . . . . .	Byte	 00000AFD _DATA	
+str_GetID  . . . . . . . . . . .	Byte	 00000ADE _DATA	
+str_GetName  . . . . . . . . . .	Byte	 00000AB9 _DATA	
+str_H1 . . . . . . . . . . . . .	Byte	 00000CA5 _DATA	
+str_H2 . . . . . . . . . . . . .	Byte	 00000CB5 _DATA	
+str_H3 . . . . . . . . . . . . .	Byte	 00000CC5 _DATA	
+str_H4 . . . . . . . . . . . . .	Byte	 00000CD5 _DATA	
+str_H5 . . . . . . . . . . . . .	Byte	 00000CE5 _DATA	
+str_HistHead . . . . . . . . . .	Byte	 00000C7F _DATA	
+str_Invalid  . . . . . . . . . .	Byte	 000009E9 _DATA	
+str_Menu1  . . . . . . . . . . .	Byte	 0000092A _DATA	
+str_Menu2  . . . . . . . . . . .	Byte	 0000093E _DATA	
+str_Menu3  . . . . . . . . . . .	Byte	 0000095B _DATA	
+str_Menu4  . . . . . . . . . . .	Byte	 0000097C _DATA	
+str_Menu5  . . . . . . . . . . .	Byte	 00000998 _DATA	
+str_Menu6  . . . . . . . . . . .	Byte	 000009B4 _DATA	
+str_Menu7  . . . . . . . . . . .	Byte	 000009C7 _DATA	
+str_MsgDeleted . . . . . . . . .	Byte	 00000A4F _DATA	
+str_MsgEdited  . . . . . . . . .	Byte	 00000A6E _DATA	
+str_MsgFull  . . . . . . . . . .	Byte	 00000A0B _DATA	
+str_MsgNotFound  . . . . . . . .	Byte	 00000A38 _DATA	
+str_SAllow . . . . . . . . . . .	Byte	 00000BF9 _DATA	
+str_SBasic . . . . . . . . . . .	Byte	 00000BEB _DATA	
+str_SDed . . . . . . . . . . . .	Byte	 00000C07 _DATA	
+str_SDept  . . . . . . . . . . .	Byte	 00000BDD _DATA	
+str_SID  . . . . . . . . . . . .	Byte	 00000BCF _DATA	
+str_SName  . . . . . . . . . . .	Byte	 00000BC1 _DATA	
+str_SNet . . . . . . . . . . . .	Byte	 00000C15 _DATA	
+str_SlipTitle  . . . . . . . . .	Byte	 00000BA7 _DATA	
+str_Title  . . . . . . . . . . .	Byte	 00000900 _DATA	
+white  . . . . . . . . . . . . .	Number	 0000000Fh   
+wsprintf . . . . . . . . . . . .	Text   	 wsprintfA
+yellow . . . . . . . . . . . . .	Number	 0000000Eh   
+
+	   0 Warnings
+	   0 Errors

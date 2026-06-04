@@ -1,16 +1,20 @@
 TITLE Employee Salary Management System
-; -----------------------------------------------------------------
-; Architecture: x86, 32-bit MASM with Irvine32.inc
-; Memory Layout (44 Bytes per Record, Base Register: ESI):
-;   [ESI+0]  : EmpName      (20 Bytes, Null-terminated string)
-;   [ESI+20] : EmpID        (4 Bytes, DWORD)
-;   [ESI+24] : DeptCode     (1 Byte, BYTE, 1-5)
-;   [ESI+25] : Padding      (3 Bytes, Unused)
-;   [ESI+28] : BasicSalary  (4 Bytes, DWORD)
-;   [ESI+32] : Allowances   (4 Bytes, DWORD)
-;   [ESI+36] : Deductions   (4 Bytes, DWORD)
-;   [ESI+40] : NetSalary    (4 Bytes, DWORD)
-; -----------------------------------------------------------------
+;==================================================================== 
+; Project: Employee Salary Management System (ESMS) 
+; Course: Assembly Language Programming 
+; Instructor: Dr. Mohammed Khader / Dr. Khaled Alhashash 
+; Group Members: 
+;   Ahmad Ali - 202420577 
+;   Nada Eldomany - 202410814 
+;   Mohammed Alkhalil - 202420589 
+; Phase: 3 - Implementation 
+; Due Date: [Date] 
+; Description: Complete salary management system with employee 
+;              data entry, net salary calculation, department 
+;              statistics, and salary distribution histogram. 
+; CLOs: S1 (I/O operations), S2 (arithmetic/string/memory), 
+;       C1 (register usage) 
+;==================================================================== 
 
 INCLUDE Irvine32.inc
 
