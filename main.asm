@@ -8,7 +8,7 @@ TITLE Employee Salary Management System
 ;   Nada Eldomany - 202410814 
 ;   Mohammed Alkhalil - 202420589 
 ; Phase: 3 - Implementation 
-; Due Date: [Date] 
+; Due Date: June 4, 2026
 ; Description: Complete salary management system with employee 
 ;              data entry, net salary calculation, department 
 ;              statistics, and salary distribution histogram. 
