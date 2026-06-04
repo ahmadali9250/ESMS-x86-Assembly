@@ -1,4 +1,4 @@
-Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 13:37:34
+Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 14:51:53
 !Employee Salary Management Syste			     Page 1 - 1
 
 
@@ -359,23 +359,23 @@ Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 13:37:34
  000000CD  E9 FFFFFF33		    jmp MenuLoop
 
  000000D2			RouteDisplay:
- 000000D2  E8 000001E2		    call DisplayPaySlip
+ 000000D2  E8 00000203		    call DisplayPaySlip
  000000D7  E9 FFFFFF29		    jmp MenuLoop
 
  000000DC			RouteStats:
- 000000DC  E8 00000385		    call DisplayDepartmentStats
+ 000000DC  E8 000003AC		    call DisplayDepartmentStats
  000000E1  E9 FFFFFF1F		    jmp MenuLoop
 
  000000E6			RouteHist:
- 000000E6  E8 00000445		    call DisplayHistogram
+ 000000E6  E8 0000046C		    call DisplayHistogram
  000000EB  E9 FFFFFF15		    jmp MenuLoop
 
  000000F0			RouteEdit:
- 000000F0  E8 000004BE		    call EditEmployee
+ 000000F0  E8 000004E5		    call EditEmployee
  000000F5  E9 FFFFFF0B		    jmp MenuLoop
 
  000000FA			RouteDelete:
- 000000FA  E8 00000564		    call DeleteEmployee
+ 000000FA  E8 0000058B		    call DeleteEmployee
  000000FF  E9 FFFFFF01		    jmp MenuLoop
 
  00000104			RouteExit:
@@ -433,7 +433,7 @@ Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 13:37:34
  0000016A  BA 00000A0B R	    mov edx, offset str_MsgFull
  0000016F  E8 00000000 E	    call WriteString
  00000174  E8 00000000 E	    call Crlf
- 00000179  E9 000000E2		    jmp EndAdd
+ 00000179  E9 00000103		    jmp EndAdd
 
  0000017E			HasSpace:
 				    ; Calculate offset: ESI = offset EmployeeArray + (employeeCount * 44)
@@ -450,630 +450,654 @@ Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 13:37:34
  0000019E  E8 00000000 E	    call ReadString
 
 				    ; 2. Get ID -> [ESI+20]
+ 000001A3			IDLoop:
  000001A3  BA 00000ADE R	    mov edx, offset str_GetID
  000001A8  E8 00000000 E	    call WriteString
  000001AD  E8 00000000 E	    call ReadInt
- 000001B2  89 46 14		    mov dword ptr [esi+20], eax
+				    
+				    ; Enforce 6-digit range (100000 to 999999)
+ 000001B2  3D 000186A0		    cmp eax, 100000
+ 000001B7  7C 0C		    jl InvalidID
+ 000001B9  3D 000F423F		    cmp eax, 999999
+ 000001BE  7F 05		    jg InvalidID
+				    
+				    ; If valid, store it and move on
+ 000001C0  89 46 14		    mov dword ptr [esi+20], eax
+ 000001C3  EB 11		    jmp ValidID
+
+ 000001C5			InvalidID:
+ 000001C5  BA 000009E9 R	    mov edx, offset str_Invalid
+ 000001CA  E8 00000000 E	    call WriteString
+ 000001CF  E8 00000000 E	    call Crlf
+ 000001D4  EB CD		    jmp IDLoop
+
+ 000001D6			ValidID:
 
 				    ; 3. Get Dept Code -> [ESI+24]
- 000001B5			DeptLoop:
- 000001B5  BA 00000AFD R	    mov edx, offset str_GetDept
- 000001BA  E8 00000000 E	    call WriteString
- 000001BF  E8 00000000 E	    call ReadInt
- 000001C4  83 F8 01		    cmp eax, 1
- 000001C7  7C 0A		    jl InvalidDept
- 000001C9  83 F8 05		    cmp eax, 5
- 000001CC  7F 05		    jg InvalidDept
- 000001CE  88 46 18		    mov byte ptr [esi+24], al
- 000001D1  EB 11		    jmp ValidDept
- 000001D3			InvalidDept:
- 000001D3  BA 000009E9 R	    mov edx, offset str_Invalid
- 000001D8  E8 00000000 E	    call WriteString
- 000001DD  E8 00000000 E	    call Crlf
- 000001E2  EB D1		    jmp DeptLoop
- 000001E4			ValidDept:
+ 000001D6			DeptLoop:
+ 000001D6  BA 00000AFD R	    mov edx, offset str_GetDept
+ 000001DB  E8 00000000 E	    call WriteString
+ 000001E0  E8 00000000 E	    call ReadInt
+ 000001E5  83 F8 01		    cmp eax, 1
+ 000001E8  7C 0A		    jl InvalidDept
+ 000001EA  83 F8 05		    cmp eax, 5
+ 000001ED  7F 05		    jg InvalidDept
+ 000001EF  88 46 18		    mov byte ptr [esi+24], al
+ 000001F2  EB 11		    jmp ValidDept
+ 000001F4			InvalidDept:
+ 000001F4  BA 000009E9 R	    mov edx, offset str_Invalid
+ 000001F9  E8 00000000 E	    call WriteString
+ 000001FE  E8 00000000 E	    call Crlf
+ 00000203  EB D1		    jmp DeptLoop
+ 00000205			ValidDept:
 
 				    ; 4. Get Basic Salary -> [ESI+28]
- 000001E4  BA 00000B1B R	    mov edx, offset str_GetBasic
- 000001E9  E8 00000000 E	    call WriteString
- 000001EE  B8 000001F4		    mov eax, 500       ; Min limit
- 000001F3  BB 00004E20		    mov ebx, 20000     ; Max limit
- 000001F8  E8 00000069		    call ValidateSalary
- 000001FD  89 46 1C		    mov dword ptr [esi+28], eax
+ 00000205  BA 00000B1B R	    mov edx, offset str_GetBasic
+ 0000020A  E8 00000000 E	    call WriteString
+ 0000020F  B8 000001F4		    mov eax, 500       ; Min limit
+ 00000214  BB 00004E20		    mov ebx, 20000     ; Max limit
+ 00000219  E8 00000069		    call ValidateSalary
+ 0000021E  89 46 1C		    mov dword ptr [esi+28], eax
 
 				    ; 5. Get Allowances -> [ESI+32]
- 00000200  BA 00000B43 R	    mov edx, offset str_GetAllow
- 00000205  E8 00000000 E	    call WriteString
- 0000020A  B8 00000000		    mov eax, 0
- 0000020F  BB 00001388		    mov ebx, 5000
- 00000214  E8 0000004D		    call ValidateSalary
- 00000219  89 46 20		    mov dword ptr [esi+32], eax
+ 00000221  BA 00000B43 R	    mov edx, offset str_GetAllow
+ 00000226  E8 00000000 E	    call WriteString
+ 0000022B  B8 00000000		    mov eax, 0
+ 00000230  BB 00001388		    mov ebx, 5000
+ 00000235  E8 0000004D		    call ValidateSalary
+ 0000023A  89 46 20		    mov dword ptr [esi+32], eax
 
 				    ; 6. Get Deductions -> [ESI+36]
- 0000021C  BA 00000B66 R	    mov edx, offset str_GetDed
- 00000221  E8 00000000 E	    call WriteString
- 00000226  B8 00000000		    mov eax, 0
- 0000022B  BB 00000BB8		    mov ebx, 3000
- 00000230  E8 00000031		    call ValidateSalary
- 00000235  89 46 24		    mov dword ptr [esi+36], eax
+ 0000023D  BA 00000B66 R	    mov edx, offset str_GetDed
+ 00000242  E8 00000000 E	    call WriteString
+ 00000247  B8 00000000		    mov eax, 0
+ 0000024C  BB 00000BB8		    mov ebx, 3000
+ 00000251  E8 00000031		    call ValidateSalary
+ 00000256  89 46 24		    mov dword ptr [esi+36], eax
 
 				    ; 7. Calculate Net Salary -> [ESI+40]
- 00000238  8B 46 1C		    mov eax, dword ptr [esi+28] ; Basic
- 0000023B  8B 5E 20		    mov ebx, dword ptr [esi+32] ; Allowances
- 0000023E  8B 56 24		    mov edx, dword ptr [esi+36] ; Deductions
- 00000241  E8 00000046		    call CalcNetSalary          ; Returns Net in EAX
- 00000246  89 46 28		    mov dword ptr [esi+40], eax
+ 00000259  8B 46 1C		    mov eax, dword ptr [esi+28] ; Basic
+ 0000025C  8B 5E 20		    mov ebx, dword ptr [esi+32] ; Allowances
+ 0000025F  8B 56 24		    mov edx, dword ptr [esi+36] ; Deductions
+ 00000262  E8 00000046		    call CalcNetSalary          ; Returns Net in EAX
+ 00000267  89 46 28		    mov dword ptr [esi+40], eax
 
 				    ; 8. Update Statistics
- 00000249  0F B6 46 18		    movzx eax, byte ptr [esi+24]  ; Dept in EAX
- 0000024D  8B 5E 28		    mov ebx, dword ptr [esi+40]   ; Net in EBX
- 00000250  E8 00000161		    call UpdateStatistics
+ 0000026A  0F B6 46 18		    movzx eax, byte ptr [esi+24]  ; Dept in EAX
+ 0000026E  8B 5E 28		    mov ebx, dword ptr [esi+40]   ; Net in EBX
+ 00000271  E8 00000161		    call UpdateStatistics
 
 				    ; 9. Increment Count
- 00000255  FF 05 00000898 R	    inc employeeCount
- 0000025B  E8 00000000 E	    call Crlf
+ 00000276  FF 05 00000898 R	    inc employeeCount
+ 0000027C  E8 00000000 E	    call Crlf
 
- 00000260			EndAdd:
- 00000260  5E			    pop esi
- 00000261  5A			    pop edx
- 00000262  59			    pop ecx
- 00000263  5B			    pop ebx
- 00000264  58			    pop eax
- 00000265  C3			    ret
- 00000266			AddEmployee ENDP
+ 00000281			EndAdd:
+ 00000281  5E			    pop esi
+ 00000282  5A			    pop edx
+ 00000283  59			    pop ecx
+ 00000284  5B			    pop ebx
+ 00000285  58			    pop eax
+ 00000286  C3			    ret
+ 00000287			AddEmployee ENDP
 
 				; =================================================================
 				; VALIDATE SALARY
 				; Input: EAX = Min limit, EBX = Max limit. 
 				; Traps user until valid input is read. Returns valid int in EAX.
 				; =================================================================
- 00000266			ValidateSalary PROC
- 00000266  56			    push esi
- 00000267  51			    push ecx
- 00000268  52			    push edx
+ 00000287			ValidateSalary PROC
+ 00000287  56			    push esi
+ 00000288  51			    push ecx
+ 00000289  52			    push edx
 
- 00000269  8B F0		    mov esi, eax       ; Store Min in ESI
- 0000026B  8B CB		    mov ecx, ebx       ; Store Max in ECX
+ 0000028A  8B F0		    mov esi, eax       ; Store Min in ESI
+ 0000028C  8B CB		    mov ecx, ebx       ; Store Max in ECX
 
- 0000026D			InputValLoop:
- 0000026D  E8 00000000 E	    call ReadInt
- 00000272  3B C6		    cmp eax, esi
- 00000274  7C 06		    jl ValError
- 00000276  3B C1		    cmp eax, ecx
- 00000278  7F 02		    jg ValError
- 0000027A  EB 0C		    jmp ValDone
+ 0000028E			InputValLoop:
+ 0000028E  E8 00000000 E	    call ReadInt
+ 00000293  3B C6		    cmp eax, esi
+ 00000295  7C 06		    jl ValError
+ 00000297  3B C1		    cmp eax, ecx
+ 00000299  7F 02		    jg ValError
+ 0000029B  EB 0C		    jmp ValDone
 
- 0000027C			ValError:
- 0000027C  BA 000009E9 R	    mov edx, offset str_Invalid
- 00000281  E8 00000000 E	    call WriteString
- 00000286  EB E5		    jmp InputValLoop
+ 0000029D			ValError:
+ 0000029D  BA 000009E9 R	    mov edx, offset str_Invalid
+ 000002A2  E8 00000000 E	    call WriteString
+ 000002A7  EB E5		    jmp InputValLoop
 
- 00000288			ValDone:
- 00000288  5A			    pop edx
- 00000289  59			    pop ecx
- 0000028A  5E			    pop esi
- 0000028B  C3			    ret
- 0000028C			ValidateSalary ENDP
+ 000002A9			ValDone:
+ 000002A9  5A			    pop edx
+ 000002AA  59			    pop ecx
+ 000002AB  5E			    pop esi
+ 000002AC  C3			    ret
+ 000002AD			ValidateSalary ENDP
 
 				; =================================================================
 				; CALCULATE NET SALARY
 				; Input: EAX = Basic, EBX = Allowances, EDX = Deductions.
 				; Output: EAX = NetSalary
 				; =================================================================
- 0000028C			CalcNetSalary PROC
- 0000028C  03 C3		    add eax, ebx
- 0000028E  2B C2		    sub eax, edx
- 00000290  C3			    ret
- 00000291			CalcNetSalary ENDP
+ 000002AD			CalcNetSalary PROC
+ 000002AD  03 C3		    add eax, ebx
+ 000002AF  2B C2		    sub eax, edx
+ 000002B1  C3			    ret
+ 000002B2			CalcNetSalary ENDP
 
 				; =================================================================
 				; FIND EMPLOYEE BY ID
 				; Input: EAX = Target ID
 				; Output: EAX = ESI absolute memory address (if found) or -1 (not found)
 				; =================================================================
- 00000291			FindEmployeeByID PROC
- 00000291  51			    push ecx
- 00000292  56			    push esi
+ 000002B2			FindEmployeeByID PROC
+ 000002B2  51			    push ecx
+ 000002B3  56			    push esi
 
- 00000293  8B 0D 00000898 R	    mov ecx, employeeCount
- 00000299  83 F9 00		    cmp ecx, 0
- 0000029C  74 0F		    je NotFound
+ 000002B4  8B 0D 00000898 R	    mov ecx, employeeCount
+ 000002BA  83 F9 00		    cmp ecx, 0
+ 000002BD  74 0F		    je NotFound
 
- 0000029E  BE 00000000 R	    mov esi, offset EmployeeArray
- 000002A3			FindLoop:
- 000002A3  3B 46 14		    cmp eax, dword ptr [esi+20]
- 000002A6  74 0C		    je Found
- 000002A8  83 C6 2C		    add esi, RECORD_SIZE
- 000002AB  E2 F6		    loop FindLoop
+ 000002BF  BE 00000000 R	    mov esi, offset EmployeeArray
+ 000002C4			FindLoop:
+ 000002C4  3B 46 14		    cmp eax, dword ptr [esi+20]
+ 000002C7  74 0C		    je Found
+ 000002C9  83 C6 2C		    add esi, RECORD_SIZE
+ 000002CC  E2 F6		    loop FindLoop
 
- 000002AD			NotFound:
- 000002AD  B8 FFFFFFFF		    mov eax, -1
- 000002B2  EB 02		    jmp EndFind
+ 000002CE			NotFound:
+ 000002CE  B8 FFFFFFFF		    mov eax, -1
+ 000002D3  EB 02		    jmp EndFind
 
- 000002B4			Found:
- 000002B4  8B C6		    mov eax, esi
+ 000002D5			Found:
+ 000002D5  8B C6		    mov eax, esi
 
- 000002B6			EndFind:
- 000002B6  5E			    pop esi
- 000002B7  59			    pop ecx
- 000002B8  C3			    ret
- 000002B9			FindEmployeeByID ENDP
+ 000002D7			EndFind:
+ 000002D7  5E			    pop esi
+ 000002D8  59			    pop ecx
+ 000002D9  C3			    ret
+ 000002DA			FindEmployeeByID ENDP
 
 				; =================================================================
 				; DISPLAY PAY SLIP
 				; Prompts for ID, locates record, prints all fields formatted.
 				; =================================================================
- 000002B9			DisplayPaySlip PROC
- 000002B9  50			    push eax
- 000002BA  53			    push ebx
- 000002BB  52			    push edx
- 000002BC  56			    push esi
+ 000002DA			DisplayPaySlip PROC
+ 000002DA  50			    push eax
+ 000002DB  53			    push ebx
+ 000002DC  52			    push edx
+ 000002DD  56			    push esi
 
- 000002BD  BA 00000B89 R	    mov edx, offset str_AskID
- 000002C2  E8 00000000 E	    call WriteString
- 000002C7  E8 00000000 E	    call ReadInt
+ 000002DE  BA 00000B89 R	    mov edx, offset str_AskID
+ 000002E3  E8 00000000 E	    call WriteString
+ 000002E8  E8 00000000 E	    call ReadInt
 				    
- 000002CC  E8 FFFFFFC0		    call FindEmployeeByID
- 000002D1  83 F8 FF		    cmp eax, -1
- 000002D4  0F 84 000000C8	    je PrintNotFound
+ 000002ED  E8 FFFFFFC0		    call FindEmployeeByID
+ 000002F2  83 F8 FF		    cmp eax, -1
+ 000002F5  0F 84 000000C8	    je PrintNotFound
 
- 000002DA  8B F0		    mov esi, eax        ; ESI now points to the target record
+ 000002FB  8B F0		    mov esi, eax        ; ESI now points to the target record
 
- 000002DC  E8 00000000 E	    call Crlf
- 000002E1  BA 00000BA7 R	    mov edx, offset str_SlipTitle
- 000002E6  E8 00000000 E	    call WriteString
- 000002EB  E8 00000000 E	    call Crlf
- 000002F0  BA 00000A8D R	    mov edx, offset str_Divider
- 000002F5  E8 00000000 E	    call WriteString
- 000002FA  E8 00000000 E	    call Crlf
+ 000002FD  E8 00000000 E	    call Crlf
+ 00000302  BA 00000BA7 R	    mov edx, offset str_SlipTitle
+ 00000307  E8 00000000 E	    call WriteString
+ 0000030C  E8 00000000 E	    call Crlf
+ 00000311  BA 00000A8D R	    mov edx, offset str_Divider
+ 00000316  E8 00000000 E	    call WriteString
+ 0000031B  E8 00000000 E	    call Crlf
 
 				    ; Name
- 000002FF  BA 00000BC1 R	    mov edx, offset str_SName
- 00000304  E8 00000000 E	    call WriteString
- 00000309  8B D6		    mov edx, esi
- 0000030B  E8 00000000 E	    call WriteString
- 00000310  E8 00000000 E	    call Crlf
+ 00000320  BA 00000BC1 R	    mov edx, offset str_SName
+ 00000325  E8 00000000 E	    call WriteString
+ 0000032A  8B D6		    mov edx, esi
+ 0000032C  E8 00000000 E	    call WriteString
+ 00000331  E8 00000000 E	    call Crlf
 
 				    ; ID
- 00000315  BA 00000BCF R	    mov edx, offset str_SID
- 0000031A  E8 00000000 E	    call WriteString
- 0000031F  8B 46 14		    mov eax, dword ptr [esi+20]
- 00000322  E8 00000000 E	    call WriteDec
- 00000327  E8 00000000 E	    call Crlf
+ 00000336  BA 00000BCF R	    mov edx, offset str_SID
+ 0000033B  E8 00000000 E	    call WriteString
+ 00000340  8B 46 14		    mov eax, dword ptr [esi+20]
+ 00000343  E8 00000000 E	    call WriteDec
+ 00000348  E8 00000000 E	    call Crlf
 
 				    ; Dept Code
- 0000032C  BA 00000BDD R	    mov edx, offset str_SDept
- 00000331  E8 00000000 E	    call WriteString
- 00000336  0F B6 46 18		    movzx eax, byte ptr [esi+24]
- 0000033A  E8 00000000 E	    call WriteDec
- 0000033F  E8 00000000 E	    call Crlf
+ 0000034D  BA 00000BDD R	    mov edx, offset str_SDept
+ 00000352  E8 00000000 E	    call WriteString
+ 00000357  0F B6 46 18		    movzx eax, byte ptr [esi+24]
+ 0000035B  E8 00000000 E	    call WriteDec
+ 00000360  E8 00000000 E	    call Crlf
 
 				    ; Basic
- 00000344  BA 00000BEB R	    mov edx, offset str_SBasic
- 00000349  E8 00000000 E	    call WriteString
- 0000034E  8B 46 1C		    mov eax, dword ptr [esi+28]
- 00000351  E8 00000000 E	    call WriteDec
- 00000356  E8 00000000 E	    call Crlf
+ 00000365  BA 00000BEB R	    mov edx, offset str_SBasic
+ 0000036A  E8 00000000 E	    call WriteString
+ 0000036F  8B 46 1C		    mov eax, dword ptr [esi+28]
+ 00000372  E8 00000000 E	    call WriteDec
+ 00000377  E8 00000000 E	    call Crlf
 
 				    ; Allowances
- 0000035B  BA 00000BF9 R	    mov edx, offset str_SAllow
- 00000360  E8 00000000 E	    call WriteString
- 00000365  8B 46 20		    mov eax, dword ptr [esi+32]
- 00000368  E8 00000000 E	    call WriteDec
- 0000036D  E8 00000000 E	    call Crlf
+ 0000037C  BA 00000BF9 R	    mov edx, offset str_SAllow
+ 00000381  E8 00000000 E	    call WriteString
+ 00000386  8B 46 20		    mov eax, dword ptr [esi+32]
+ 00000389  E8 00000000 E	    call WriteDec
+ 0000038E  E8 00000000 E	    call Crlf
 
 				    ; Deductions
- 00000372  BA 00000C07 R	    mov edx, offset str_SDed
- 00000377  E8 00000000 E	    call WriteString
- 0000037C  8B 46 24		    mov eax, dword ptr [esi+36]
- 0000037F  E8 00000000 E	    call WriteDec
- 00000384  E8 00000000 E	    call Crlf
+ 00000393  BA 00000C07 R	    mov edx, offset str_SDed
+ 00000398  E8 00000000 E	    call WriteString
+ 0000039D  8B 46 24		    mov eax, dword ptr [esi+36]
+ 000003A0  E8 00000000 E	    call WriteDec
+ 000003A5  E8 00000000 E	    call Crlf
 
 				    ; Net
- 00000389  BA 00000C15 R	    mov edx, offset str_SNet
- 0000038E  E8 00000000 E	    call WriteString
- 00000393  8B 46 28		    mov eax, dword ptr [esi+40]
- 00000396  E8 00000000 E	    call WriteDec
- 0000039B  E8 00000000 E	    call Crlf
- 000003A0  EB 0F		    jmp EndDisplay
+ 000003AA  BA 00000C15 R	    mov edx, offset str_SNet
+ 000003AF  E8 00000000 E	    call WriteString
+ 000003B4  8B 46 28		    mov eax, dword ptr [esi+40]
+ 000003B7  E8 00000000 E	    call WriteDec
+ 000003BC  E8 00000000 E	    call Crlf
+ 000003C1  EB 0F		    jmp EndDisplay
 
- 000003A2			PrintNotFound:
- 000003A2  BA 00000A38 R	    mov edx, offset str_MsgNotFound
- 000003A7  E8 00000000 E	    call WriteString
- 000003AC  E8 00000000 E	    call Crlf
+ 000003C3			PrintNotFound:
+ 000003C3  BA 00000A38 R	    mov edx, offset str_MsgNotFound
+ 000003C8  E8 00000000 E	    call WriteString
+ 000003CD  E8 00000000 E	    call Crlf
 
- 000003B1			EndDisplay:
- 000003B1  5E			    pop esi
- 000003B2  5A			    pop edx
- 000003B3  5B			    pop ebx
- 000003B4  58			    pop eax
- 000003B5  C3			    ret
- 000003B6			DisplayPaySlip ENDP
+ 000003D2			EndDisplay:
+ 000003D2  5E			    pop esi
+ 000003D3  5A			    pop edx
+ 000003D4  5B			    pop ebx
+ 000003D5  58			    pop eax
+ 000003D6  C3			    ret
+ 000003D7			DisplayPaySlip ENDP
 
 				; =================================================================
 				; UPDATE STATISTICS
 				; Input: EAX = Dept Code (1-5), EBX = NetSalary
 				; Updates count, total, min, max, and bracket distribution.
 				; =================================================================
- 000003B6			UpdateStatistics PROC
- 000003B6  50			    push eax
- 000003B7  51			    push ecx
- 000003B8  52			    push edx
+ 000003D7			UpdateStatistics PROC
+ 000003D7  50			    push eax
+ 000003D8  51			    push ecx
+ 000003D9  52			    push edx
 
 				    ; Map Dept 1-5 to array index 0-4 and calc byte offset (index * 4)
- 000003B9  48			    dec eax
- 000003BA  C1 E0 02		    shl eax, 2          ; Multiply by 4
+ 000003DA  48			    dec eax
+ 000003DB  C1 E0 02		    shl eax, 2          ; Multiply by 4
 
 				    ; Update count & total
- 000003BD  FF 80 0000089C R	    inc deptCount[eax]
- 000003C3  01 98 000008B0 R	    add deptTotal[eax], ebx
+ 000003DE  FF 80 0000089C R	    inc deptCount[eax]
+ 000003E4  01 98 000008B0 R	    add deptTotal[eax], ebx
 
 				    ; Min Check
- 000003C9  3B 98 000008C4 R	    cmp ebx, deptMin[eax]
- 000003CF  7D 06		    jge CheckMax
- 000003D1  89 98 000008C4 R	    mov deptMin[eax], ebx
+ 000003EA  3B 98 000008C4 R	    cmp ebx, deptMin[eax]
+ 000003F0  7D 06		    jge CheckMax
+ 000003F2  89 98 000008C4 R	    mov deptMin[eax], ebx
 
- 000003D7			CheckMax:
- 000003D7  3B 98 000008D8 R	    cmp ebx, deptMax[eax]
- 000003DD  7E 06		    jle CheckBracket
- 000003DF  89 98 000008D8 R	    mov deptMax[eax], ebx
+ 000003F8			CheckMax:
+ 000003F8  3B 98 000008D8 R	    cmp ebx, deptMax[eax]
+ 000003FE  7E 06		    jle CheckBracket
+ 00000400  89 98 000008D8 R	    mov deptMax[eax], ebx
 
- 000003E5			CheckBracket:
+ 00000406			CheckBracket:
 				    ; Classify NetSalary in EBX
- 000003E5  81 FB 000001F4	    cmp ebx, 500
- 000003EB  7C 1A		    jl Bracket0
- 000003ED  81 FB 000003E8	    cmp ebx, 1000
- 000003F3  7C 1A		    jl Bracket1
- 000003F5  81 FB 000005DC	    cmp ebx, 1500
- 000003FB  7C 1A		    jl Bracket2
- 000003FD  81 FB 000007D0	    cmp ebx, 2000
- 00000403  7C 1A		    jl Bracket3
- 00000405  EB 20		    jmp Bracket4
+ 00000406  81 FB 000001F4	    cmp ebx, 500
+ 0000040C  7C 1A		    jl Bracket0
+ 0000040E  81 FB 000003E8	    cmp ebx, 1000
+ 00000414  7C 1A		    jl Bracket1
+ 00000416  81 FB 000005DC	    cmp ebx, 1500
+ 0000041C  7C 1A		    jl Bracket2
+ 0000041E  81 FB 000007D0	    cmp ebx, 2000
+ 00000424  7C 1A		    jl Bracket3
+ 00000426  EB 20		    jmp Bracket4
 
- 00000407			Bracket0:
- 00000407  FF 05 000008EC R	    inc bracketCount[0]
- 0000040D  EB 1E		    jmp EndUpdate
- 0000040F			Bracket1:
- 0000040F  FF 05 000008F0 R	    inc bracketCount[4]
- 00000415  EB 16		    jmp EndUpdate
- 00000417			Bracket2:
- 00000417  FF 05 000008F4 R	    inc bracketCount[8]
- 0000041D  EB 0E		    jmp EndUpdate
- 0000041F			Bracket3:
- 0000041F  FF 05 000008F8 R	    inc bracketCount[12]
- 00000425  EB 06		    jmp EndUpdate
- 00000427			Bracket4:
- 00000427  FF 05 000008FC R	    inc bracketCount[16]
+ 00000428			Bracket0:
+ 00000428  FF 05 000008EC R	    inc bracketCount[0]
+ 0000042E  EB 1E		    jmp EndUpdate
+ 00000430			Bracket1:
+ 00000430  FF 05 000008F0 R	    inc bracketCount[4]
+ 00000436  EB 16		    jmp EndUpdate
+ 00000438			Bracket2:
+ 00000438  FF 05 000008F4 R	    inc bracketCount[8]
+ 0000043E  EB 0E		    jmp EndUpdate
+ 00000440			Bracket3:
+ 00000440  FF 05 000008F8 R	    inc bracketCount[12]
+ 00000446  EB 06		    jmp EndUpdate
+ 00000448			Bracket4:
+ 00000448  FF 05 000008FC R	    inc bracketCount[16]
 
- 0000042D			EndUpdate:
- 0000042D  5A			    pop edx
- 0000042E  59			    pop ecx
- 0000042F  58			    pop eax
- 00000430  C3			    ret
- 00000431			UpdateStatistics ENDP
+ 0000044E			EndUpdate:
+ 0000044E  5A			    pop edx
+ 0000044F  59			    pop ecx
+ 00000450  58			    pop eax
+ 00000451  C3			    ret
+ 00000452			UpdateStatistics ENDP
 
 				; =================================================================
 				; REBUILD ALL STATISTICS (Helper for Edit/Delete)
 				; Zeros out all global stats, then re-iterates through the entire 
 				; active employee array to reconstruct accurate data.
 				; =================================================================
- 00000431			RebuildStatistics PROC
- 00000431  50			    push eax
- 00000432  53			    push ebx
- 00000433  51			    push ecx
- 00000434  56			    push esi
+ 00000452			RebuildStatistics PROC
+ 00000452  50			    push eax
+ 00000453  53			    push ebx
+ 00000454  51			    push ecx
+ 00000455  56			    push esi
 
- 00000435  E8 FFFFFCD1		    call InitializeSystem
+				    ; 1. Save the employee count in EBX BEFORE it gets zeroed
+ 00000456  8B 1D 00000898 R	    mov ebx, employeeCount
+
+				    ; 2. Wipe the arrays
+ 0000045C  E8 FFFFFCAA		    call InitializeSystem
 				    
- 0000043A  8B 0D 00000898 R	    mov ecx, employeeCount
- 00000440  83 F9 00		    cmp ecx, 0
- 00000443  74 1C		    je EndRebuild
+				    ; 3. Restore the employee count from EBX
+ 00000461  89 1D 00000898 R	    mov employeeCount, ebx
+				    
+				    ; 4. Set up the loop counter
+ 00000467  8B 0D 00000898 R	    mov ecx, employeeCount
+ 0000046D  83 F9 00		    cmp ecx, 0
+ 00000470  74 16		    je EndRebuild
 
-				    ; Restore employee count as InitializeSystem zeroes it
- 00000445  89 0D 00000898 R	    mov employeeCount, ecx 
- 0000044B  BE 00000000 R	    mov esi, offset EmployeeArray
+ 00000472  BE 00000000 R	    mov esi, offset EmployeeArray
 
- 00000450			RebuildLoop:
- 00000450  0F B6 46 18		    movzx eax, byte ptr [esi+24]    ; EAX = Dept
- 00000454  8B 5E 28		    mov ebx, dword ptr [esi+40]     ; EBX = Net
- 00000457  E8 FFFFFF5A		    call UpdateStatistics
- 0000045C  83 C6 2C		    add esi, RECORD_SIZE
- 0000045F  E2 EF		    loop RebuildLoop
+ 00000477			RebuildLoop:
+ 00000477  0F B6 46 18		    movzx eax, byte ptr [esi+24]    ; EAX = Dept
+ 0000047B  8B 5E 28		    mov ebx, dword ptr [esi+40]     ; EBX = Net
+ 0000047E  E8 FFFFFF54		    call UpdateStatistics
+ 00000483  83 C6 2C		    add esi, RECORD_SIZE
+ 00000486  E2 EF		    loop RebuildLoop
 
- 00000461			EndRebuild:
- 00000461  5E			    pop esi
- 00000462  59			    pop ecx
- 00000463  5B			    pop ebx
- 00000464  58			    pop eax
- 00000465  C3			    ret
- 00000466			RebuildStatistics ENDP
+ 00000488			EndRebuild:
+ 00000488  5E			    pop esi
+ 00000489  59			    pop ecx
+ 0000048A  5B			    pop ebx
+ 0000048B  58			    pop eax
+ 0000048C  C3			    ret
+ 0000048D			RebuildStatistics ENDP
 
 				; =================================================================
 				; DISPLAY DEPARTMENT STATISTICS
 				; Iterates departments 1-5. Calculates/prints Count, Avg, Min, Max.
 				; =================================================================
- 00000466			DisplayDepartmentStats PROC
- 00000466  50			    push eax
- 00000467  53			    push ebx
- 00000468  51			    push ecx
- 00000469  52			    push edx
- 0000046A  56			    push esi
+ 0000048D			DisplayDepartmentStats PROC
+ 0000048D  50			    push eax
+ 0000048E  53			    push ebx
+ 0000048F  51			    push ecx
+ 00000490  52			    push edx
+ 00000491  56			    push esi
 
- 0000046B  E8 00000000 E	    call Crlf
- 00000470  BA 00000C23 R	    mov edx, offset str_DeptHead
- 00000475  E8 00000000 E	    call WriteString
- 0000047A  E8 00000000 E	    call Crlf
+ 00000492  E8 00000000 E	    call Crlf
+ 00000497  BA 00000C23 R	    mov edx, offset str_DeptHead
+ 0000049C  E8 00000000 E	    call WriteString
+ 000004A1  E8 00000000 E	    call Crlf
 
- 0000047F  B9 00000005		    mov ecx, 5
- 00000484  BE 00000000		    mov esi, 0          ; Array offset counter (0, 4, 8, 12, 16)
- 00000489  BB 00000001		    mov ebx, 1          ; Department Label counter
+ 000004A6  B9 00000005		    mov ecx, 5
+ 000004AB  BE 00000000		    mov esi, 0          ; Array offset counter (0, 4, 8, 12, 16)
+ 000004B0  BB 00000001		    mov ebx, 1          ; Department Label counter
 
- 0000048E			StatsLoop:
+ 000004B5			StatsLoop:
 				    ; Dept Header
- 0000048E  BA 00000C41 R	    mov edx, offset str_DNum
- 00000493  E8 00000000 E	    call WriteString
- 00000498  8B C3		    mov eax, ebx
- 0000049A  E8 00000000 E	    call WriteDec
+ 000004B5  BA 00000C41 R	    mov edx, offset str_DNum
+ 000004BA  E8 00000000 E	    call WriteString
+ 000004BF  8B C3		    mov eax, ebx
+ 000004C1  E8 00000000 E	    call WriteDec
 
 				    ; Check if count is 0
- 0000049F  8B 86 0000089C R	    mov eax, deptCount[esi]
- 000004A5  83 F8 00		    cmp eax, 0
- 000004A8  74 5C		    je PrintEmpty
+ 000004C6  8B 86 0000089C R	    mov eax, deptCount[esi]
+ 000004CC  83 F8 00		    cmp eax, 0
+ 000004CF  74 5C		    je PrintEmpty
 
 				    ; Count
- 000004AA  BA 00000C4D R	    mov edx, offset str_DCount
- 000004AF  E8 00000000 E	    call WriteString
- 000004B4  E8 00000000 E	    call WriteDec
+ 000004D1  BA 00000C4D R	    mov edx, offset str_DCount
+ 000004D6  E8 00000000 E	    call WriteString
+ 000004DB  E8 00000000 E	    call WriteDec
 
 				    ; Avg = Total / Count
- 000004B9  BA 00000C57 R	    mov edx, offset str_DAvg
- 000004BE  E8 00000000 E	    call WriteString
- 000004C3  8B 86 000008B0 R	    mov eax, deptTotal[esi]
- 000004C9  99			    cdq                     ; Extend EAX into EDX:EAX for division
- 000004CA  F7 B6 0000089C R	    div deptCount[esi]      ; EAX = quotient
- 000004D0  E8 00000000 E	    call WriteDec
+ 000004E0  BA 00000C57 R	    mov edx, offset str_DAvg
+ 000004E5  E8 00000000 E	    call WriteString
+ 000004EA  8B 86 000008B0 R	    mov eax, deptTotal[esi]
+ 000004F0  99			    cdq                     ; Extend EAX into EDX:EAX for division
+ 000004F1  F7 B6 0000089C R	    div deptCount[esi]      ; EAX = quotient
+ 000004F7  E8 00000000 E	    call WriteDec
 
 				    ; Min
- 000004D5  BA 00000C67 R	    mov edx, offset str_DMin
- 000004DA  E8 00000000 E	    call WriteString
- 000004DF  8B 86 000008C4 R	    mov eax, deptMin[esi]
- 000004E5  E8 00000000 E	    call WriteDec
+ 000004FC  BA 00000C67 R	    mov edx, offset str_DMin
+ 00000501  E8 00000000 E	    call WriteString
+ 00000506  8B 86 000008C4 R	    mov eax, deptMin[esi]
+ 0000050C  E8 00000000 E	    call WriteDec
 
 				    ; Max
- 000004EA  BA 00000C73 R	    mov edx, offset str_DMax
- 000004EF  E8 00000000 E	    call WriteString
- 000004F4  8B 86 000008D8 R	    mov eax, deptMax[esi]
- 000004FA  E8 00000000 E	    call WriteDec
- 000004FF  E8 00000000 E	    call Crlf
- 00000504  EB 19		    jmp NextDept
+ 00000511  BA 00000C73 R	    mov edx, offset str_DMax
+ 00000516  E8 00000000 E	    call WriteString
+ 0000051B  8B 86 000008D8 R	    mov eax, deptMax[esi]
+ 00000521  E8 00000000 E	    call WriteDec
+ 00000526  E8 00000000 E	    call Crlf
+ 0000052B  EB 19		    jmp NextDept
 
- 00000506			PrintEmpty:
- 00000506  BA 00000C4D R	    mov edx, offset str_DCount
- 0000050B  E8 00000000 E	    call WriteString
- 00000510  B8 00000000		    mov eax, 0
- 00000515  E8 00000000 E	    call WriteDec
- 0000051A  E8 00000000 E	    call Crlf
+ 0000052D			PrintEmpty:
+ 0000052D  BA 00000C4D R	    mov edx, offset str_DCount
+ 00000532  E8 00000000 E	    call WriteString
+ 00000537  B8 00000000		    mov eax, 0
+ 0000053C  E8 00000000 E	    call WriteDec
+ 00000541  E8 00000000 E	    call Crlf
 
- 0000051F			NextDept:
- 0000051F  43			    inc ebx
- 00000520  83 C6 04		    add esi, 4
- 00000523  49			    dec ecx
- 00000524  0F 85 FFFFFF64	jnz StatsLoop
+ 00000546			NextDept:
+ 00000546  43			    inc ebx
+ 00000547  83 C6 04		    add esi, 4
+ 0000054A  49			    dec ecx
+ 0000054B  0F 85 FFFFFF64	jnz StatsLoop
 
- 0000052A  5E			    pop esi
- 0000052B  5A			    pop edx
- 0000052C  59			    pop ecx
- 0000052D  5B			    pop ebx
- 0000052E  58			    pop eax
- 0000052F  C3			    ret
- 00000530			DisplayDepartmentStats ENDP
+ 00000551  5E			    pop esi
+ 00000552  5A			    pop edx
+ 00000553  59			    pop ecx
+ 00000554  5B			    pop ebx
+ 00000555  58			    pop eax
+ 00000556  C3			    ret
+ 00000557			DisplayDepartmentStats ENDP
 
 				; =================================================================
 				; DISPLAY HISTOGRAM
 				; Prints a bar chart of the 5 salary brackets.
 				; =================================================================
- 00000530			DisplayHistogram PROC
- 00000530  50			    push eax
- 00000531  51			    push ecx
- 00000532  52			    push edx
- 00000533  56			    push esi
+ 00000557			DisplayHistogram PROC
+ 00000557  50			    push eax
+ 00000558  51			    push ecx
+ 00000559  52			    push edx
+ 0000055A  56			    push esi
 
- 00000534  E8 00000000 E	    call Crlf
- 00000539  BA 00000C7F R	    mov edx, offset str_HistHead
- 0000053E  E8 00000000 E	    call WriteString
- 00000543  E8 00000000 E	    call Crlf
+ 0000055B  E8 00000000 E	    call Crlf
+ 00000560  BA 00000C7F R	    mov edx, offset str_HistHead
+ 00000565  E8 00000000 E	    call WriteString
+ 0000056A  E8 00000000 E	    call Crlf
 
 				    ; Loop over 5 brackets
- 00000548  BE 00000000		    mov esi, 0
- 0000054D  B9 00000005		    mov ecx, 5
+ 0000056F  BE 00000000		    mov esi, 0
+ 00000574  B9 00000005		    mov ecx, 5
 				    
- 00000552			HistLoop:
- 00000552  51			    push ecx            ; Save outer loop counter
+ 00000579			HistLoop:
+ 00000579  51			    push ecx            ; Save outer loop counter
 
 				    ; Print appropriate label based on index ESI
- 00000553  83 FE 00    cmp esi, 0
- 00000556  74 11		    je P1
- 00000558  83 FE 04		    cmp esi, 4
- 0000055B  74 13		    je P2
- 0000055D  83 FE 08		    cmp esi, 8
- 00000560  74 15		    je P3
- 00000562  83 FE 0C		    cmp esi, 12
- 00000565  74 17		    je P4
- 00000567  EB 1C		    jmp P5
- 00000569  BA 00000CA5 R	P1: mov edx, offset str_H1
- 0000056E  EB 1A		    jmp PrintL
- 00000570  BA 00000CB5 R	P2: mov edx, offset str_H2
- 00000575  EB 13		    jmp PrintL
- 00000577  BA 00000CC5 R	P3: mov edx, offset str_H3
- 0000057C  EB 0C		    jmp PrintL
- 0000057E  BA 00000CD5 R	P4: mov edx, offset str_H4
- 00000583  EB 05		    jmp PrintL
- 00000585  BA 00000CE5 R	P5: mov edx, offset str_H5
- 0000058A			PrintL:
- 0000058A  E8 00000000 E	    call WriteString
+ 0000057A  83 FE 00		    cmp esi, 0
+ 0000057D  74 11		    je P1
+ 0000057F  83 FE 04		    cmp esi, 4
+ 00000582  74 13		    je P2
+ 00000584  83 FE 08		    cmp esi, 8
+ 00000587  74 15		    je P3
+ 00000589  83 FE 0C		    cmp esi, 12
+ 0000058C  74 17		    je P4
+ 0000058E  EB 1C		    jmp P5
+ 00000590  BA 00000CA5 R	P1: mov edx, offset str_H1
+ 00000595  EB 1A		    jmp PrintL
+ 00000597  BA 00000CB5 R	P2: mov edx, offset str_H2
+ 0000059C  EB 13		    jmp PrintL
+ 0000059E  BA 00000CC5 R	P3: mov edx, offset str_H3
+ 000005A3  EB 0C		    jmp PrintL
+ 000005A5  BA 00000CD5 R	P4: mov edx, offset str_H4
+ 000005AA  EB 05		    jmp PrintL
+ 000005AC  BA 00000CE5 R	P5: mov edx, offset str_H5
+ 000005B1			PrintL:
+ 000005B1  E8 00000000 E	    call WriteString
 
 				    ; Inner loop for stars
- 0000058F  8B 8E 000008EC R	    mov ecx, bracketCount[esi]
- 00000595  83 F9 00		    cmp ecx, 0
- 00000598  74 09		    je NextBar
+ 000005B6  8B 8E 000008EC R	    mov ecx, bracketCount[esi]
+ 000005BC  83 F9 00		    cmp ecx, 0
+ 000005BF  74 09		    je NextBar
 
- 0000059A			StarLoop:
- 0000059A  B0 2A		    mov al, '*'
- 0000059C  E8 00000000 E	    call WriteChar
- 000005A1  E2 F7		    loop StarLoop
+ 000005C1			StarLoop:
+ 000005C1  B0 2A		    mov al, '*'
+ 000005C3  E8 00000000 E	    call WriteChar
+ 000005C8  E2 F7		    loop StarLoop
 
- 000005A3			NextBar:
- 000005A3  E8 00000000 E	    call Crlf
- 000005A8  83 C6 04		    add esi, 4
- 000005AB  59			    pop ecx             ; Restore outer loop counter
- 000005AC  E2 A4		    loop HistLoop
+ 000005CA			NextBar:
+ 000005CA  E8 00000000 E	    call Crlf
+ 000005CF  83 C6 04		    add esi, 4
+ 000005D2  59			    pop ecx             ; Restore outer loop counter
+ 000005D3  E2 A4		    loop HistLoop
 
- 000005AE  5E			    pop esi
- 000005AF  5A			    pop edx
- 000005B0  59			    pop ecx
- 000005B1  58			    pop eax
- 000005B2  C3			    ret
- 000005B3			DisplayHistogram ENDP
+ 000005D5  5E			    pop esi
+ 000005D6  5A			    pop edx
+ 000005D7  59			    pop ecx
+ 000005D8  58			    pop eax
+ 000005D9  C3			    ret
+ 000005DA			DisplayHistogram ENDP
 
 				; =================================================================
 				; EDIT EMPLOYEE (BONUS)
 				; Locates by ID, prompts for new financials, recalculates net,
 				; overwrites memory, and rebuilds tracking stats.
 				; =================================================================
- 000005B3			EditEmployee PROC
- 000005B3  50			    push eax
- 000005B4  53			    push ebx
- 000005B5  51			    push ecx
- 000005B6  52			    push edx
- 000005B7  56			    push esi
+ 000005DA			EditEmployee PROC
+ 000005DA  50			    push eax
+ 000005DB  53			    push ebx
+ 000005DC  51			    push ecx
+ 000005DD  52			    push edx
+ 000005DE  56			    push esi
 
- 000005B8  BA 00000B89 R	    mov edx, offset str_AskID
- 000005BD  E8 00000000 E	    call WriteString
- 000005C2  E8 00000000 E	    call ReadInt
+ 000005DF  BA 00000B89 R	    mov edx, offset str_AskID
+ 000005E4  E8 00000000 E	    call WriteString
+ 000005E9  E8 00000000 E	    call ReadInt
 				    
- 000005C7  E8 FFFFFCC5		    call FindEmployeeByID
- 000005CC  83 F8 FF		    cmp eax, -1
- 000005CF  74 7D		    je EditError
+ 000005EE  E8 FFFFFCBF		    call FindEmployeeByID
+ 000005F3  83 F8 FF		    cmp eax, -1
+ 000005F6  74 7D		    je EditError
 
- 000005D1  8B F0		    mov esi, eax        ; ESI holds record offset
+ 000005F8  8B F0		    mov esi, eax        ; ESI holds record offset
 
 				    ; Prompt new Basic
- 000005D3  BA 00000B1B R	    mov edx, offset str_GetBasic
- 000005D8  E8 00000000 E	    call WriteString
- 000005DD  B8 000001F4		    mov eax, 500
- 000005E2  BB 00004E20		    mov ebx, 20000
- 000005E7  E8 FFFFFC7A		    call ValidateSalary
- 000005EC  89 46 1C		    mov dword ptr [esi+28], eax
+ 000005FA  BA 00000B1B R	    mov edx, offset str_GetBasic
+ 000005FF  E8 00000000 E	    call WriteString
+ 00000604  B8 000001F4		    mov eax, 500
+ 00000609  BB 00004E20		    mov ebx, 20000
+ 0000060E  E8 FFFFFC74		    call ValidateSalary
+ 00000613  89 46 1C		    mov dword ptr [esi+28], eax
 
 				    ; Prompt new Allowances
- 000005EF  BA 00000B43 R	    mov edx, offset str_GetAllow
- 000005F4  E8 00000000 E	    call WriteString
- 000005F9  B8 00000000		    mov eax, 0
- 000005FE  BB 00001388		    mov ebx, 5000
- 00000603  E8 FFFFFC5E		    call ValidateSalary
- 00000608  89 46 20		    mov dword ptr [esi+32], eax
+ 00000616  BA 00000B43 R	    mov edx, offset str_GetAllow
+ 0000061B  E8 00000000 E	    call WriteString
+ 00000620  B8 00000000		    mov eax, 0
+ 00000625  BB 00001388		    mov ebx, 5000
+ 0000062A  E8 FFFFFC58		    call ValidateSalary
+ 0000062F  89 46 20		    mov dword ptr [esi+32], eax
 
 				    ; Prompt new Deductions
- 0000060B  BA 00000B66 R	    mov edx, offset str_GetDed
- 00000610  E8 00000000 E	    call WriteString
- 00000615  B8 00000000		    mov eax, 0
- 0000061A  BB 00000BB8		    mov ebx, 3000
- 0000061F  E8 FFFFFC42		    call ValidateSalary
- 00000624  89 46 24		    mov dword ptr [esi+36], eax
+ 00000632  BA 00000B66 R	    mov edx, offset str_GetDed
+ 00000637  E8 00000000 E	    call WriteString
+ 0000063C  B8 00000000		    mov eax, 0
+ 00000641  BB 00000BB8		    mov ebx, 3000
+ 00000646  E8 FFFFFC3C		    call ValidateSalary
+ 0000064B  89 46 24		    mov dword ptr [esi+36], eax
 
 				    ; Recalc Net
- 00000627  8B 46 1C		    mov eax, dword ptr [esi+28]
- 0000062A  8B 5E 20		    mov ebx, dword ptr [esi+32]
- 0000062D  8B 56 24		    mov edx, dword ptr [esi+36]
- 00000630  E8 FFFFFC57		    call CalcNetSalary
- 00000635  89 46 28		    mov dword ptr [esi+40], eax
+ 0000064E  8B 46 1C		    mov eax, dword ptr [esi+28]
+ 00000651  8B 5E 20		    mov ebx, dword ptr [esi+32]
+ 00000654  8B 56 24		    mov edx, dword ptr [esi+36]
+ 00000657  E8 FFFFFC51		    call CalcNetSalary
+ 0000065C  89 46 28		    mov dword ptr [esi+40], eax
 
 				    ; Stats are now out of sync, trigger full rebuild
- 00000638  E8 FFFFFDF4		    call RebuildStatistics
+ 0000065F  E8 FFFFFDEE		    call RebuildStatistics
 				    
- 0000063D  BA 00000A6E R	    mov edx, offset str_MsgEdited
- 00000642  E8 00000000 E	    call WriteString
- 00000647  E8 00000000 E	    call Crlf
- 0000064C  EB 0F		    jmp EndEdit
+ 00000664  BA 00000A6E R	    mov edx, offset str_MsgEdited
+ 00000669  E8 00000000 E	    call WriteString
+ 0000066E  E8 00000000 E	    call Crlf
+ 00000673  EB 0F		    jmp EndEdit
 
- 0000064E			EditError:
- 0000064E  BA 00000A38 R	    mov edx, offset str_MsgNotFound
- 00000653  E8 00000000 E	    call WriteString
- 00000658  E8 00000000 E	    call Crlf
+ 00000675			EditError:
+ 00000675  BA 00000A38 R	    mov edx, offset str_MsgNotFound
+ 0000067A  E8 00000000 E	    call WriteString
+ 0000067F  E8 00000000 E	    call Crlf
 
- 0000065D			EndEdit:
- 0000065D  5E			    pop esi
- 0000065E  5A			    pop edx
- 0000065F  59			    pop ecx
- 00000660  5B			    pop ebx
- 00000661  58			    pop eax
- 00000662  C3			    ret
- 00000663			EditEmployee ENDP
+ 00000684			EndEdit:
+ 00000684  5E			    pop esi
+ 00000685  5A			    pop edx
+ 00000686  59			    pop ecx
+ 00000687  5B			    pop ebx
+ 00000688  58			    pop eax
+ 00000689  C3			    ret
+ 0000068A			EditEmployee ENDP
 
 				; =================================================================
 				; DELETE EMPLOYEE (BONUS)
 				; Locates by ID. Overwrites record by memory-shifting all subsequent
 				; array elements backwards by 44 bytes using REP MOVSB.
 				; =================================================================
- 00000663			DeleteEmployee PROC
- 00000663  50			    push eax
- 00000664  51			    push ecx
- 00000665  52			    push edx
- 00000666  56			    push esi
- 00000667  57			    push edi
+ 0000068A			DeleteEmployee PROC
+ 0000068A  50			    push eax
+ 0000068B  51			    push ecx
+ 0000068C  52			    push edx
+ 0000068D  56			    push esi
+ 0000068E  57			    push edi
 
- 00000668  BA 00000B89 R	    mov edx, offset str_AskID
- 0000066D  E8 00000000 E	    call WriteString
- 00000672  E8 00000000 E	    call ReadInt
+ 0000068F  BA 00000B89 R	    mov edx, offset str_AskID
+ 00000694  E8 00000000 E	    call WriteString
+ 00000699  E8 00000000 E	    call ReadInt
 				    
- 00000677  E8 FFFFFC15		    call FindEmployeeByID
- 0000067C  83 F8 FF		    cmp eax, -1
- 0000067F  74 3C		    je DeleteError
+ 0000069E  E8 FFFFFC0F		    call FindEmployeeByID
+ 000006A3  83 F8 FF		    cmp eax, -1
+ 000006A6  74 3C		    je DeleteError
 
- 00000681  8B F8		    mov edi, eax        ; EDI = Destination (Record being overwritten)
- 00000683  8B F0		    mov esi, eax
- 00000685  83 C6 2C		    add esi, RECORD_SIZE ; ESI = Source (Next record)
+ 000006A8  8B F8		    mov edi, eax        ; EDI = Destination (Record being overwritten)
+ 000006AA  8B F0		    mov esi, eax
+ 000006AC  83 C6 2C		    add esi, RECORD_SIZE ; ESI = Source (Next record)
 
 				    ; Calculate number of bytes to shift
 				    ; Total Array Bytes = employeeCount * 44
 				    ; Bytes to shift = TotalBytes - (ESI - Offset EmployeeArray)
- 00000688  A1 00000898 R	    mov eax, employeeCount
- 0000068D  6B C0 2C		    imul eax, eax, RECORD_SIZE
- 00000690  B9 00000000 R	    mov ecx, offset EmployeeArray
- 00000695  03 C8		    add ecx, eax        ; ECX = Absolute end address of populated array
- 00000697  2B CE		    sub ecx, esi        ; ECX = Remaining bytes to shift
+ 000006AF  A1 00000898 R	    mov eax, employeeCount
+ 000006B4  6B C0 2C		    imul eax, eax, RECORD_SIZE
+ 000006B7  B9 00000000 R	    mov ecx, offset EmployeeArray
+ 000006BC  03 C8		    add ecx, eax        ; ECX = Absolute end address of populated array
+ 000006BE  2B CE		    sub ecx, esi        ; ECX = Remaining bytes to shift
 				    
- 00000699  83 F9 00		    cmp ecx, 0
- 0000069C  7E 03		    jle SkipShift       ; If it was the last record, no shift needed
+ 000006C0  83 F9 00		    cmp ecx, 0
+ 000006C3  7E 03		    jle SkipShift       ; If it was the last record, no shift needed
 
- 0000069E  FC			    cld                 ; Clear direction flag (forward shift)
- 0000069F  F3/ A4		    rep movsb           ; Shift memory
+ 000006C5  FC			    cld                 ; Clear direction flag (forward shift)
+ 000006C6  F3/ A4		    rep movsb           ; Shift memory
 
- 000006A1			SkipShift:
- 000006A1  FF 0D 00000898 R	    dec employeeCount
- 000006A7  E8 FFFFFD85		    call RebuildStatistics
+ 000006C8			SkipShift:
+ 000006C8  FF 0D 00000898 R    dec employeeCount
+ 000006CE  E8 FFFFFD7F		    call RebuildStatistics
 				    
- 000006AC  BA 00000A4F R	    mov edx, offset str_MsgDeleted
- 000006B1  E8 00000000 E	    call WriteString
- 000006B6  E8 00000000 E	    call Crlf
- 000006BB  EB 0F		    jmp EndDelete
+ 000006D3  BA 00000A4F R	    mov edx, offset str_MsgDeleted
+ 000006D8  E8 00000000 E	    call WriteString
+ 000006DD  E8 00000000 E	    call Crlf
+ 000006E2  EB 0F		    jmp EndDelete
 
- 000006BD			DeleteError:
- 000006BD  BA 00000A38 R	    mov edx, offset str_MsgNotFound
- 000006C2  E8 00000000 E	    call WriteString
- 000006C7  E8 00000000 E	    call Crlf
+ 000006E4			DeleteError:
+ 000006E4  BA 00000A38 R	    mov edx, offset str_MsgNotFound
+ 000006E9  E8 00000000 E	    call WriteString
+ 000006EE  E8 00000000 E	    call Crlf
 
- 000006CC			EndDelete:
- 000006CC  5F			    pop edi
- 000006CD  5E			    pop esi
- 000006CE  5A			    pop edx
- 000006CF  59			    pop ecx
- 000006D0  58			    pop eax
- 000006D1  C3			    ret
- 000006D2			DeleteEmployee ENDP
+ 000006F3			EndDelete:
+ 000006F3  5F			    pop edi
+ 000006F4  5E			    pop esi
+ 000006F5  5A			    pop edx
+ 000006F6  59			    pop ecx
+ 000006F7  58			    pop eax
+ 000006F8  C3			    ret
+ 000006F9			DeleteEmployee ENDP
 
 				END main
-Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 13:37:34
+Microsoft (R) Macro Assembler Version 14.50.35730.0	    06/04/26 14:51:53
 !Employee Salary Management Syste			     Symbols 2 - 1
 
 
@@ -1168,20 +1192,23 @@ Segments and Groups:
 FLAT . . . . . . . . . . . . . .	GROUP
 STACK  . . . . . . . . . . . . .	32 Bit	 00001000 Para	  Stack	  'STACK'	 
 _DATA  . . . . . . . . . . . . .	32 Bit	 00000CF5 Para	  Public  'DATA'	
-_TEXT  . . . . . . . . . . . . .	32 Bit	 000006D2 Para	  Public  'CODE'	
+_TEXT  . . . . . . . . . . . . .	32 Bit	 000006F9 Para	  Public  'CODE'	
 
 
 Procedures, parameters, and locals:
 
                 N a m e                 Type     Value    Attr
 
-AddEmployee  . . . . . . . . . .	P Near	 0000015B _TEXT	Length= 0000010B Public STDCALL
+AddEmployee  . . . . . . . . . .	P Near	 0000015B _TEXT	Length= 0000012C Public STDCALL
   HasSpace . . . . . . . . . . .	L Near	 0000017E _TEXT	
-  DeptLoop . . . . . . . . . . .	L Near	 000001B5 _TEXT	
-  InvalidDept  . . . . . . . . .	L Near	 000001D3 _TEXT	
-  ValidDept  . . . . . . . . . .	L Near	 000001E4 _TEXT	
-  EndAdd . . . . . . . . . . . .	L Near	 00000260 _TEXT	
-CalcNetSalary  . . . . . . . . .	P Near	 0000028C _TEXT	Length= 00000005 Public STDCALL
+  IDLoop . . . . . . . . . . . .	L Near	 000001A3 _TEXT	
+  InvalidID  . . . . . . . . . .	L Near	 000001C5 _TEXT	
+  ValidID  . . . . . . . . . . .	L Near	 000001D6 _TEXT	
+  DeptLoop . . . . . . . . . . .	L Near	 000001D6 _TEXT	
+  InvalidDept  . . . . . . . . .	L Near	 000001F4 _TEXT	
+  ValidDept  . . . . . . . . . .	L Near	 00000205 _TEXT	
+  EndAdd . . . . . . . . . . . .	L Near	 00000281 _TEXT	
+CalcNetSalary  . . . . . . . . .	P Near	 000002AD _TEXT	Length= 00000005 Public STDCALL
 CloseFile  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 CloseHandle  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 Clrscr . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
@@ -1189,40 +1216,40 @@ CreateFileA  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External
 CreateOutputFile . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 Crlf . . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 Delay  . . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
-DeleteEmployee . . . . . . . . .	P Near	 00000663 _TEXT	Length= 0000006F Public STDCALL
-  SkipShift  . . . . . . . . . .	L Near	 000006A1 _TEXT	
-  DeleteError  . . . . . . . . .	L Near	 000006BD _TEXT	
-  EndDelete  . . . . . . . . . .	L Near	 000006CC _TEXT	
-DisplayDepartmentStats . . . . .	P Near	 00000466 _TEXT	Length= 000000CA Public STDCALL
-  StatsLoop  . . . . . . . . . .	L Near	 0000048E _TEXT	
-  PrintEmpty . . . . . . . . . .	L Near	 00000506 _TEXT	
-  NextDept . . . . . . . . . . .	L Near	 0000051F _TEXT	
-DisplayHistogram . . . . . . . .	P Near	 00000530 _TEXT	Length= 00000083 Public STDCALL
-  HistLoop . . . . . . . . . . .	L Near	 00000552 _TEXT	
-  P1 . . . . . . . . . . . . . .	L Near	 00000569 _TEXT	
-  P2 . . . . . . . . . . . . . .	L Near	 00000570 _TEXT	
-  P3 . . . . . . . . . . . . . .	L Near	 00000577 _TEXT	
-  P4 . . . . . . . . . . . . . .	L Near	 0000057E _TEXT	
-  P5 . . . . . . . . . . . . . .	L Near	 00000585 _TEXT	
-  PrintL . . . . . . . . . . . .	L Near	 0000058A _TEXT	
-  StarLoop . . . . . . . . . . .	L Near	 0000059A _TEXT	
-  NextBar  . . . . . . . . . . .	L Near	 000005A3 _TEXT	
-DisplayPaySlip . . . . . . . . .	P Near	 000002B9 _TEXT	Length= 000000FD Public STDCALL
-  PrintNotFound  . . . . . . . .	L Near	 000003A2 _TEXT	
-  EndDisplay . . . . . . . . . .	L Near	 000003B1 _TEXT	
+DeleteEmployee . . . . . . . . .	P Near	 0000068A _TEXT	Length= 0000006F Public STDCALL
+  SkipShift  . . . . . . . . . .	L Near	 000006C8 _TEXT	
+  DeleteError  . . . . . . . . .	L Near	 000006E4 _TEXT	
+  EndDelete  . . . . . . . . . .	L Near	 000006F3 _TEXT	
+DisplayDepartmentStats . . . . .	P Near	 0000048D _TEXT	Length= 000000CA Public STDCALL
+  StatsLoop  . . . . . . . . . .	L Near	 000004B5 _TEXT	
+  PrintEmpty . . . . . . . . . .	L Near	 0000052D _TEXT	
+  NextDept . . . . . . . . . . .	L Near	 00000546 _TEXT	
+DisplayHistogram . . . . . . . .	P Near	 00000557 _TEXT	Length= 00000083 Public STDCALL
+  HistLoop . . . . . . . . . . .	L Near	 00000579 _TEXT	
+  P1 . . . . . . . . . . . . . .	L Near	 00000590 _TEXT	
+  P2 . . . . . . . . . . . . . .	L Near	 00000597 _TEXT	
+  P3 . . . . . . . . . . . . . .	L Near	 0000059E _TEXT	
+  P4 . . . . . . . . . . . . . .	L Near	 000005A5 _TEXT	
+  P5 . . . . . . . . . . . . . .	L Near	 000005AC _TEXT	
+  PrintL . . . . . . . . . . . .	L Near	 000005B1 _TEXT	
+  StarLoop . . . . . . . . . . .	L Near	 000005C1 _TEXT	
+  NextBar  . . . . . . . . . . .	L Near	 000005CA _TEXT	
+DisplayPaySlip . . . . . . . . .	P Near	 000002DA _TEXT	Length= 000000FD Public STDCALL
+  PrintNotFound  . . . . . . . .	L Near	 000003C3 _TEXT	
+  EndDisplay . . . . . . . . . .	L Near	 000003D2 _TEXT	
 DumpMem  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 DumpRegs . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
-EditEmployee . . . . . . . . . .	P Near	 000005B3 _TEXT	Length= 000000B0 Public STDCALL
-  EditError  . . . . . . . . . .	L Near	 0000064E _TEXT	
-  EndEdit  . . . . . . . . . . .	L Near	 0000065D _TEXT	
+EditEmployee . . . . . . . . . .	P Near	 000005DA _TEXT	Length= 000000B0 Public STDCALL
+  EditError  . . . . . . . . . .	L Near	 00000675 _TEXT	
+  EndEdit  . . . . . . . . . . .	L Near	 00000684 _TEXT	
 ExitProcess  . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 FileTimeToDosDateTime  . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 FileTimeToSystemTime . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
-FindEmployeeByID . . . . . . . .	P Near	 00000291 _TEXT	Length= 00000028 Public STDCALL
-  FindLoop . . . . . . . . . . .	L Near	 000002A3 _TEXT	
-  NotFound . . . . . . . . . . .	L Near	 000002AD _TEXT	
-  Found  . . . . . . . . . . . .	L Near	 000002B4 _TEXT	
-  EndFind  . . . . . . . . . . .	L Near	 000002B6 _TEXT	
+FindEmployeeByID . . . . . . . .	P Near	 000002B2 _TEXT	Length= 00000028 Public STDCALL
+  FindLoop . . . . . . . . . . .	L Near	 000002C4 _TEXT	
+  NotFound . . . . . . . . . . .	L Near	 000002CE _TEXT	
+  Found  . . . . . . . . . . . .	L Near	 000002D5 _TEXT	
+  EndFind  . . . . . . . . . . .	L Near	 000002D7 _TEXT	
 FlushConsoleInputBuffer  . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 FormatMessageA . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 GetCommandLineA  . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
@@ -1276,9 +1303,9 @@ ReadInt  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External
 ReadKeyFlush . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 ReadKey  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 ReadString . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
-RebuildStatistics  . . . . . . .	P Near	 00000431 _TEXT	Length= 00000035 Public STDCALL
-  RebuildLoop  . . . . . . . . .	L Near	 00000450 _TEXT	
-  EndRebuild . . . . . . . . . .	L Near	 00000461 _TEXT	
+RebuildStatistics  . . . . . . .	P Near	 00000452 _TEXT	Length= 0000003B Public STDCALL
+  RebuildLoop  . . . . . . . . .	L Near	 00000477 _TEXT	
+  EndRebuild . . . . . . . . . .	L Near	 00000488 _TEXT	
 SetConsoleCursorInfo . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 SetConsoleCursorPosition . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 SetConsoleMode . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
@@ -1298,19 +1325,19 @@ Str_length . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External
 Str_trim . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 Str_ucase  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 SystemTimeToFileTime . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
-UpdateStatistics . . . . . . . .	P Near	 000003B6 _TEXT	Length= 0000007B Public STDCALL
-  CheckMax . . . . . . . . . . .	L Near	 000003D7 _TEXT	
-  CheckBracket . . . . . . . . .	L Near	 000003E5 _TEXT	
-  Bracket0 . . . . . . . . . . .	L Near	 00000407 _TEXT	
-  Bracket1 . . . . . . . . . . .	L Near	 0000040F _TEXT	
-  Bracket2 . . . . . . . . . . .	L Near	 00000417 _TEXT	
-  Bracket3 . . . . . . . . . . .	L Near	 0000041F _TEXT	
-  Bracket4 . . . . . . . . . . .	L Near	 00000427 _TEXT	
-  EndUpdate  . . . . . . . . . .	L Near	 0000042D _TEXT	
-ValidateSalary . . . . . . . . .	P Near	 00000266 _TEXT	Length= 00000026 Public STDCALL
-  InputValLoop . . . . . . . . .	L Near	 0000026D _TEXT	
-  ValError . . . . . . . . . . .	L Near	 0000027C _TEXT	
-  ValDone  . . . . . . . . . . .	L Near	 00000288 _TEXT	
+UpdateStatistics . . . . . . . .	P Near	 000003D7 _TEXT	Length= 0000007B Public STDCALL
+  CheckMax . . . . . . . . . . .	L Near	 000003F8 _TEXT	
+  CheckBracket . . . . . . . . .	L Near	 00000406 _TEXT	
+  Bracket0 . . . . . . . . . . .	L Near	 00000428 _TEXT	
+  Bracket1 . . . . . . . . . . .	L Near	 00000430 _TEXT	
+  Bracket2 . . . . . . . . . . .	L Near	 00000438 _TEXT	
+  Bracket3 . . . . . . . . . . .	L Near	 00000440 _TEXT	
+  Bracket4 . . . . . . . . . . .	L Near	 00000448 _TEXT	
+  EndUpdate  . . . . . . . . . .	L Near	 0000044E _TEXT	
+ValidateSalary . . . . . . . . .	P Near	 00000287 _TEXT	Length= 00000026 Public STDCALL
+  InputValLoop . . . . . . . . .	L Near	 0000028E _TEXT	
+  ValError . . . . . . . . . . .	L Near	 0000029D _TEXT	
+  ValDone  . . . . . . . . . . .	L Near	 000002A9 _TEXT	
 WaitMsg  . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 WriteBinB  . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL
 WriteBin . . . . . . . . . . . .	P Near	 00000000 FLAT	Length= 00000000 External STDCALL

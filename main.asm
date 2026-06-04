@@ -232,10 +232,28 @@ HasSpace:
     call ReadString
 
     ; 2. Get ID -> [ESI+20]
+IDLoop:
     mov edx, offset str_GetID
     call WriteString
     call ReadInt
+    
+    ; Enforce 6-digit range (100000 to 999999)
+    cmp eax, 100000
+    jl InvalidID
+    cmp eax, 999999
+    jg InvalidID
+    
+    ; If valid, store it and move on
     mov dword ptr [esi+20], eax
+    jmp ValidID
+
+InvalidID:
+    mov edx, offset str_Invalid
+    call WriteString
+    call Crlf
+    jmp IDLoop
+
+ValidID:
 
     ; 3. Get Dept Code -> [ESI+24]
 DeptLoop:
@@ -545,14 +563,20 @@ RebuildStatistics PROC
     push ecx
     push esi
 
+    ; 1. Save the employee count in EBX BEFORE it gets zeroed
+    mov ebx, employeeCount
+
+    ; 2. Wipe the arrays
     call InitializeSystem
     
+    ; 3. Restore the employee count from EBX
+    mov employeeCount, ebx
+    
+    ; 4. Set up the loop counter
     mov ecx, employeeCount
     cmp ecx, 0
     je EndRebuild
 
-    ; Restore employee count as InitializeSystem zeroes it
-    mov employeeCount, ecx 
     mov esi, offset EmployeeArray
 
 RebuildLoop:
